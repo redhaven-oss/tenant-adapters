@@ -23,33 +23,71 @@ struct Adapter {
 }
 
 /// Each adapter. A new adapter adds its entry here.
-const ADAPTERS: &[Adapter] = &[Adapter {
-    folder: "spatie-permission",
-    adapts: "spatie-laravel-permission",
-    layers: &["error", "tenant", "models", "schema"],
-    surfaces: &[
-        (
-            "spatie_permission",
-            &["models", "schema"],
-            "Only `src/models.rs` and `src/schema.rs` reach Spatie's crate: its traits and its \
+const ADAPTERS: &[Adapter] = &[
+    Adapter {
+        folder: "spatie-medialibrary",
+        adapts: "spatie-laravel-medialibrary",
+        layers: &[
+            "error",
+            "tenant",
+            "models",
+            "paths",
+            "repository",
+            "schema",
+            "library",
+        ],
+        surfaces: &[
+            (
+                "spatie_medialibrary",
+                &["models", "paths", "repository", "library"],
+                "Only `src/models.rs`, `src/paths.rs`, `src/repository.rs`, and `src/library.rs` \
+                 reach Spatie's crate: its traits, and its library. Give the other modules plain \
+                 values.",
+            ),
+            (
+                "laravel::db",
+                &["models", "repository", "schema"],
+                "Only `src/models.rs`, `src/repository.rs`, and `src/schema.rs` reach the \
+                 database: the models' queries, the repository's statements, and the migration. \
+                 Add what you need to one of them, and give the other modules plain values, such \
+                 as the tenant's ID.",
+            ),
+            (
+                "laravel::config",
+                &["tenant"],
+                "Only `src/tenant.rs` reads the application's config: it tells a Tenantry older \
+                 than 0.12.1 by its config section. The adapter has no config of its own.",
+            ),
+        ],
+    },
+    Adapter {
+        folder: "spatie-permission",
+        adapts: "spatie-laravel-permission",
+        layers: &["error", "tenant", "models", "schema"],
+        surfaces: &[
+            (
+                "spatie_permission",
+                &["models", "schema"],
+                "Only `src/models.rs` and `src/schema.rs` reach Spatie's crate: its traits and its \
              migration. Give the other modules plain values.",
-        ),
-        (
-            "laravel::db",
-            &["models", "schema"],
-            "Only `src/models.rs` and `src/schema.rs` reach the database: the models' queries and \
+            ),
+            (
+                "laravel::db",
+                &["models", "schema"],
+                "Only `src/models.rs` and `src/schema.rs` reach the database: the models' queries and \
              the migration. Add what you need to one of them, and give the other modules plain \
              values, such as the tenant's ID.",
-        ),
-        (
-            "laravel::config",
-            &["tenant", "schema"],
-            "Only `src/tenant.rs` and `src/schema.rs` read the application's config: `tenant` \
+            ),
+            (
+                "laravel::config",
+                &["tenant", "schema"],
+                "Only `src/tenant.rs` and `src/schema.rs` read the application's config: `tenant` \
              tells a Tenantry older than 0.12.1 by its config section, and `schema` reads whether \
              Spatie's config has teams. The adapter has no config of its own.",
-        ),
-    ],
-}];
+            ),
+        ],
+    },
+];
 
 /// The surfaces of each adapter, with the only modules that use each one, and what the others do
 /// instead.
