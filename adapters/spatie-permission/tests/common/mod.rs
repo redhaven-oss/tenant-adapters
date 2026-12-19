@@ -95,6 +95,12 @@ pub async fn registrar<R: RoleModel>() -> laravel::Result<laravel::container::In
     laravel::resolve::<Registrar<R>>().await
 }
 
+/// A new row of `accounts`.
+pub async fn new_account(email: &str) -> laravel::Result<Account> {
+    let password = laravel::hash::make("secret").await?;
+    laravel::model::create!(Account { email, password }).await
+}
+
 /// The account `id` in the guard `web`.
 pub fn account(id: i64) -> Subject {
     Subject::new("account", id, "web")

@@ -41,6 +41,22 @@ providers.add(spatie_permission::service_provider::<User, TenantRole>());
 
 The work resolves `spatie_permission::Registrar<TenantRole>`, or `TenantRegistrar`, its alias.
 
+Three of Spatie's calls name Spatie's own models, or every tenant. The crate has one of its own in the place of each:
+
+| Spatie's | The crate's |
+| --- | --- |
+| `HasRoles`, on an account | `HasTenantRoles`, with the same methods |
+| `give_permission_to` and the other helpers of `Role` and `TeamRole` | The same helpers of `TenantRole` and `TenantTeamRole` |
+| `Registrar::cached_permission_names` | `TenantPermission::names` |
+| `Registrar::delete_model_assignments` | `delete_model_assignments` |
+
+```rust
+use redhaven_tenant_spatie_permission::HasTenantRoles;
+
+user.assign_role("editor").await?;
+let allowed = user.check_permission_to("edit articles").await?;
+```
+
 ## Where the work is
 
 - In a tenant: the tenant's roles and permissions.
@@ -55,31 +71,29 @@ A role or a permission read in one tenant reaches no row in another. Its `grant_
 ## Limits
 
 - A read can't return an error. Where a create fails, a read finds no role and no permission. Each check denies, and each assign fails with `RoleDoesNotExist` or `PermissionDoesNotExist`.
-- `cached_permission_names` lists the permission names of every tenant. Spatie keeps one cache entry for the whole application. `spatie_s_catalog_of_permission_names_is_one_for_every_tenant` in `tests/tenants.rs` pins it.
-- `HasRoles`, `permission_to`, and Spatie's role helpers use `Registrar<Role>`. They don't see `TenantRole`. Use the registrar of `TenantRole` and its `user` in their place.
+- Spatie's `cached_permission_names` lists the permission names of every tenant: Spatie keeps one cache entry for the whole application. Read a tenant's names with `TenantPermission::names`, which has no cache. `spatie_s_catalog_of_permission_names_is_one_for_every_tenant` in `tests/tenants.rs` pins Spatie's.
+- Spatie's `HasRoles`, its function `permission_to`, and its role helpers use Spatie's own `Role`, which has no tenant. Use `HasTenantRoles`, and the helpers of `TenantRole` and `TenantTeamRole`. `PermissionTo::<TenantRole>::new` and `PermissionMiddleware<U, TenantRole>` take the crate's role.
 - Spatie's console commands run in no tenant. With a tenancy package, their creates fail with `Error::Outside`. Run the work in a command of the application, in the tenant.
-- `delete_model_assignments` deletes the assignments of a model in each tenant of the database. User IDs that are unique across tenants keep it in one tenant.
+- Spatie's `delete_model_assignments` deletes the assignments of a model in each tenant of the database. Call the crate's `delete_model_assignments`, which deletes them in the work's tenant alone. `spatie_s_delete_of_a_model_s_assignments_deletes_them_in_each_tenant` in `tests/tenants.rs` pins Spatie's.
 - With one database for all tenants, work that runs after its tenant was deleted writes rows of that tenant. Tenantry's `run` still runs the work, and `redhaven-tenant` doesn't say that a tenant is gone. `tests/lifecycle.rs` models it, and `work_as_a_deleted_tenant_writes_its_rows_in_one_database_alone` in `with-tenantry/` checks it. With a database for each tenant, that work fails, because the database is gone.
 - An earlier Tenantry's `run` without its provider shows the crate no tenancy package. Then the tenants share the roles of no tenant, with no error.
 
 ## Upstream limits
 
-What `spatie-laravel-permission` 0.1.7 doesn't expose, and what that costs.
+What `spatie-laravel-permission` 0.1.7 doesn't expose, and what the crate does in its place. The crate needs no change of Spatie's.
 
-| Hook that Spatie doesn't expose | What its lack costs |
+| What Spatie doesn't expose | What the crate does, and what it costs |
 | --- | --- |
 | `GrantModel::query` returns a `Builder`, not a `Result`. | A read can't fail. Where the tenant is unknown, the query matches no row, so a check denies and an assign says the role doesn't exist. |
 | The unique indexes are fixed in `migrate_for`. | The crate drops each index and adds it again with `tenant_id`. A later Spatie release that renames an index breaks the migration. |
-| `cached_permission_names` has one cache key, `cache_key`, for the application. | The listing holds every tenant's names. No hook makes the key the tenant's. |
-| `HasRoles`, `permission_to`, and the role helpers name `Registrar<Role>`, `Role`, and `TeamRole`. | They read the tables without the tenant. The application calls the registrar of `TenantRole` in their place. |
+| `cached_permission_names` has one cache key, `cache_key`, for the application. | Spatie's listing holds every tenant's names. `TenantPermission::names` reads the tenant's own. |
+| `HasRoles`, `permission_to`, and the role helpers name `Registrar<Role>`, `Role`, and `TeamRole`. | They read the tables without the tenant. `HasTenantRoles` and the helpers of `TenantRole` and `TenantTeamRole` read them with it. |
 | The console commands take no tenant, and run outside one. | They can't create a tenant's role. |
 | `GrantModel::additional_columns` gets a `Blueprint`, with no driver and no transaction. | The tenant column needs a collation of each driver, so the crate adds it in a step of its own after `migrate_for`. |
 | The pivot tables have no hook for a column of their own. | The pivots hold no `tenant_id`. They depend on the foreign keys to the roles and permissions, so the delete of a tenant relies on the cascade. |
 | No hook runs before a pivot row is written. | The crate can't check that a role and a permission of one assign are of one tenant. `grant_key` stops a model of another tenant instead. |
-| `delete_model_assignments` takes no scope. | It deletes a model's assignments in each tenant of the database. |
+| `delete_model_assignments` takes no scope. | Spatie's deletes a model's assignments in each tenant of the database. The crate's `delete_model_assignments` deletes those of the work's tenant. |
 | `GrantModel` keys are the database's own IDs, with no tenant. | With a database for each tenant, a model read in one tenant has the key of another tenant's row. The crate overrides `grant_key` to return a key no row has. |
-
-Each row is a hook to ask Spatie for, in an issue or a pull request on [spatie/laravel-permission-rust](https://github.com/spatie/laravel-permission-rust).
 
 ## License
 

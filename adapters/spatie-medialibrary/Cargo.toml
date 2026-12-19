@@ -18,7 +18,6 @@ exclude = [
   ".config/",
   ".github/",
   "scripts/",
-  "upstream/",
   "AGENTS.md",
   "CLAUDE.md",
   "CONTRIBUTING.md",

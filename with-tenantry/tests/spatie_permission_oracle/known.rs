@@ -13,8 +13,8 @@ pub enum Finding {
 const OPEN: &[(Finding, &str)] = &[(
     Finding::Catalog,
     "Spatie keeps one catalog of permission names for every tenant, under one cache key. The \
-     catalog that one tenant reads first is the one that the others read. It is in the README's \
-     Upstream limits.",
+     catalog that one tenant reads first is the one that the others read. The crate's \
+     `TenantPermission::names` reads each tenant's own, and the oracle checks it as `Op::Names`.",
 )];
 
 impl Finding {

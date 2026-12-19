@@ -31,6 +31,14 @@ const OUTSIDE_THE_MODEL: &[(&str, &str)] = &[
         "A migration. It runs before any work of a tenant, never beside it.",
     ),
     (
+        "models::TenantPermission::names",
+        "A read of the permissions. It writes nothing, and the model has the roles alone.",
+    ),
+    (
+        "helpers::registrar",
+        "It resolves the registrar from the container, and reads no row.",
+    ),
+    (
         "models::TenantPermission::create_permission",
         "The insert of a permission. It is the `InsertRole` step with another table: the model has \
          the roles alone.",
@@ -45,6 +53,10 @@ const OUTSIDE_THE_MODEL: &[(&str, &str)] = &[
 const AWAITS: &[(&str, &[&str])] = &[
     ("models::TenantRole::create_role", &["create!"]),
     ("models::TenantTeamRole::create_role", &["create!"]),
+    (
+        "models::delete_model_assignments",
+        &["transaction", "delete"],
+    ),
 ];
 
 /// Where the tenant's tables are.
@@ -66,6 +78,8 @@ enum Op {
     Assign,
     /// `User::get_role_names` of the account.
     Check,
+    /// The crate's `delete_model_assignments` of the account.
+    Unassign,
     /// Tenantry's `tenants::delete` of the tenant.
     Delete,
 }
@@ -88,6 +102,10 @@ enum Step {
     InsertAssignment,
     /// Spatie's `User::get_role_names`: reads the assignments whose role `GrantModel::query` holds.
     Read,
+    /// The crate's `delete_model_assignments`: one transaction deletes the account's rows of
+    /// `model_has_roles` and `model_has_permissions` whose role or permission is the tenant's. With
+    /// a database for each tenant, a delete after the drop finds no table.
+    DeleteAssignments,
     /// Tenantry's `registry::known`: the tenant must have its row.
     Known,
     /// Tenantry's `database::destroy`: drops the tenant's database, and Spatie's tables with it.
@@ -208,7 +226,7 @@ impl Model for Lifecycle {
                 op,
                 step: match op {
                     Op::Delete => Step::Known,
-                    Op::CreateRole | Op::Assign | Op::Check => Step::Start,
+                    Op::CreateRole | Op::Assign | Op::Check | Op::Unassign => Step::Start,
                 },
             })
             .collect();
@@ -271,6 +289,7 @@ impl Model for Lifecycle {
                 Op::CreateRole => Step::InsertRole,
                 Op::Assign => Step::FindRole,
                 Op::Check | Op::Delete => Step::Read,
+                Op::Unassign => Step::DeleteAssignments,
             },
             Step::InsertRole => {
                 let ok = tenant.database && !tenant.role;
@@ -288,6 +307,12 @@ impl Model for Lifecycle {
             Step::Read => {
                 let ok = tenant.database;
                 state.seen |= ok && tenant.role && tenant.assignment;
+                state.finish(index, ok);
+                return Some(state);
+            }
+            Step::DeleteAssignments => {
+                let ok = tenant.database;
+                tenant.assignment &= !ok;
                 state.finish(index, ok);
                 return Some(state);
             }
@@ -351,6 +376,12 @@ impl Model for Lifecycle {
             properties.push(Property::<Self>::sometimes(
                 "a check sees the role",
                 |_, state| state.seen,
+            ));
+        }
+        if has(Op::Unassign) {
+            properties.push(Property::<Self>::sometimes(
+                "a delete of the assignments succeeds",
+                |_, state| state.succeeded(Op::Unassign),
             ));
         }
         if has(Op::Delete) {
@@ -444,6 +475,8 @@ scenario!(a_create_and_an_assign_of_the_role, given: Given::Nothing, [(0, Op::Cr
 scenario!(an_assign_while_the_tenant_is_deleted, given: Given::Assigned, [(0, Op::Delete), (1, Op::Assign)]);
 scenario!(a_check_while_the_tenant_is_deleted, given: Given::Assigned, [(0, Op::Delete), (1, Op::Check)]);
 scenario!(two_deletes_and_an_assign, given: Given::Assigned, [(0, Op::Delete), (1, Op::Delete), (0, Op::Assign)]);
+scenario!(a_delete_of_the_assignments_while_the_tenant_is_deleted, given: Given::Assigned, [(0, Op::Delete), (1, Op::Unassign)]);
+scenario!(an_assign_and_a_delete_of_the_assignments, given: Given::Nothing, [(0, Op::CreateRole), (1, Op::Assign), (2, Op::Unassign), (2, Op::Check)]);
 scenario!(an_assign_and_a_check_in_the_process_of_the_delete, given: Given::Assigned, [(0, Op::Delete), (0, Op::Assign), (0, Op::Check)]);
 
 // In one database, Tenantry's `registry::run_as` doesn't need the tenant's row. So work as the

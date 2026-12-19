@@ -314,8 +314,7 @@ async fn the_application_s_conversion_job_runs_in_its_tenant() {
 }
 
 /// Spatie's `MediaJob` has no middleware, so it runs outside every tenant, and the adapter refuses
-/// it. The README says so in its upstream limits. This test fails once Spatie's job carries the
-/// tenant: then remove the limit.
+/// it. The README's Limits say so, and name the application's job, which carries the tenant.
 #[laravel::test]
 async fn spatie_s_conversion_job_runs_outside_every_tenant_and_fails() {
     for mode in MODES {

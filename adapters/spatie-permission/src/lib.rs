@@ -52,6 +52,16 @@
 //! # }
 //! ```
 //!
+//! Three of Spatie's calls name Spatie's own models, or every tenant. The crate has one of its own
+//! in the place of each:
+//!
+//! - [`HasTenantRoles`] in the place of Spatie's `HasRoles`. The helpers of [`TenantRole`] and
+//!   [`TenantTeamRole`] in the place of those of Spatie's `Role` and `TeamRole`.
+//! - [`TenantPermission::names`] in the place of `Registrar::cached_permission_names`, which lists
+//!   the names of every tenant.
+//! - [`delete_model_assignments`] in the place of `Registrar::delete_model_assignments`, which
+//!   deletes a model's assignments in every tenant.
+//!
 //! # Tenants
 //!
 //! Each read and each create finds the tenant from where the work is:
@@ -86,7 +96,7 @@
 //! runs in the tenant. This crate sees no tenancy package, so the tenants share the roles and the
 //! permissions of no tenant, with no error.
 //!
-//! The README lists the limits, and what Spatie doesn't expose yet.
+//! The README lists the limits, and what the crate does where Spatie has no hook.
 
 #![warn(
     missing_docs,
@@ -105,10 +115,14 @@
 )]
 
 mod error;
+mod helpers;
 mod models;
 mod schema;
 mod tenant;
 
 pub use self::error::Error;
-pub use self::models::{TenantPermission, TenantRegistrar, TenantRole, TenantTeamRole};
+pub use self::helpers::HasTenantRoles;
+pub use self::models::{
+    TenantPermission, TenantRegistrar, TenantRole, TenantTeamRole, delete_model_assignments,
+};
 pub use self::schema::{add_tenant_columns, create_tables};

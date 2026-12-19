@@ -86,13 +86,18 @@ fn expected(step: &Step, record: &mut Record) -> (Expect, Option<Seen>) {
             (expect(ok), None)
         }
         Op::Check(account) => (Expect::Ok, Some(seen(grants, account))),
-        Op::Catalog => {
+        Op::Catalog | Op::Names => {
             let names = grants
                 .permissions
                 .iter()
                 .map(|name| (*name).to_owned())
                 .collect();
             (Expect::Ok, Some(Seen::Names(names)))
+        }
+        Op::Unassign(account) => {
+            grants.assigned.retain(|(of, _)| *of != account);
+            grants.direct.retain(|(of, _)| *of != account);
+            (Expect::Ok, None)
         }
         Op::AssignRoleOfAnother(..)
         | Op::GivePermissionOfAnother(..)

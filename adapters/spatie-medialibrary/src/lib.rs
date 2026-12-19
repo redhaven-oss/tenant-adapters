@@ -72,7 +72,7 @@
 //! runs in the tenant. This crate sees no tenancy package, so the tenants share the media of no
 //! tenant, with no error.
 //!
-//! The README lists the limits, and what Spatie doesn't expose yet.
+//! The README lists the limits, and what the crate does where Spatie has no hook.
 
 #![warn(
     missing_docs,

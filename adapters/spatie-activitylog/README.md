@@ -90,9 +90,9 @@ Each error comes back as Spatie's `Error::Framework`, around a `laravel::Error` 
 
 ## Upstream limits
 
-What `spatie-laravel-activitylog` 0.2.6 and `redhaven-tenant` 1 don't expose, and what that costs.
+What `spatie-laravel-activitylog` 0.2.6 and `redhaven-tenant` 1 don't expose, and what the crate does in its place. The crate needs no change of Spatie's.
 
-| Hook that isn't exposed | What its lack costs |
+| What isn't exposed | What the crate does, and what it costs |
 | --- | --- |
 | Spatie's migration is a `db::Migrations` set, `migrations()`, and its step is private. A tenancy package's tenant migrations can't take the set or call the step. | The crate copies Spatie's table in `create_tables`. `tests/tenant_tables.rs` checks that it matches Spatie's migration and `add_tenant_columns`, and a later Spatie release that changes it fails it. |
 | `ModelActivityLog::query` reads `db::table` with no hook of the model, and `ActivityQuery`'s filters are Spatie's own. | In one database, Spatie's query reads every tenant's activities. The crate's `TenantActivityQuery` copies its filters. |
@@ -100,8 +100,6 @@ What `spatie-laravel-activitylog` 0.2.6 and `redhaven-tenant` 1 don't expose, an
 | The console command takes no tenant, and runs outside one. | It can't clean a tenant's activities. |
 | A buffer keeps no tenant with each draft. | A flush writes each activity in the tenant of the flush. |
 | `redhaven-tenant` doesn't say that a tenant was deleted. | Late work writes activities of a deleted tenant, as in Limits. |
-
-Each row of Spatie's is a hook to ask Spatie for, in an issue or a pull request on [spatie/laravel-activitylog-rust](https://github.com/spatie/laravel-activitylog-rust).
 
 ## License
 

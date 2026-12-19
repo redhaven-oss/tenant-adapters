@@ -1,9 +1,9 @@
-use laravel::db::Builder;
 use laravel::db::schema::Blueprint;
+use laravel::db::{self, Builder};
 use laravel::model::{BelongsToMany, Column, ManyToMany, Model, create, model};
-use spatie_permission::{GrantModel, PermissionModel, Registrar, RoleModel};
+use spatie_permission::{GrantModel, PermissionKey, PermissionModel, Registrar, RoleModel};
 
-use crate::tenant::Tenant;
+use crate::tenant::{COLUMN, Tenant};
 
 /// The registrar of [`TenantRole`], for an application without teams.
 pub type TenantRegistrar = Registrar<TenantRole>;
@@ -132,6 +132,78 @@ impl GrantModel for TenantPermission {
     fn additional_columns(table: &mut Blueprint) {
         table.timestamps();
     }
+}
+
+impl TenantPermission {
+    /// The names of the work's tenant's permissions in `guard`, in the order of their names.
+    ///
+    /// It is Spatie's `Registrar::cached_permission_names` for one tenant. Spatie's listing keeps
+    /// one cache entry for the application, so in one database it holds the names of each tenant.
+    /// This one reads the table each time, with no cache.
+    ///
+    /// # Errors
+    ///
+    /// The crate's [`Error`](crate::Error) where the work has no tenant, and the database's error.
+    pub async fn names(guard: &str) -> laravel::Result<Vec<String>> {
+        let tenant = Tenant::of_the_work()?;
+        let permissions = Self::query()
+            .filter(Self::tenant_id.eq(tenant.as_str()))
+            .filter(Self::guard_name.eq(guard))
+            .order_by(Self::name)
+            .get()
+            .await?;
+        Ok(permissions
+            .into_iter()
+            .map(|permission| permission.name)
+            .collect())
+    }
+}
+
+/// Deletes the assignments of a model in the work's tenant: its roles and its direct permissions.
+///
+/// It is Spatie's `Registrar::delete_model_assignments` for one tenant. Spatie's deletes the
+/// model's rows in each tenant of the database. This one deletes the rows whose role or permission
+/// is the tenant's. Call it from the deletion of the model, in the same transaction. It serves
+/// [`TenantRole`] and [`TenantTeamRole`], which have the same tables.
+///
+/// # Errors
+///
+/// The crate's [`Error`](crate::Error) where the work has no tenant, an error where `model_id`
+/// isn't an integer, and the database's error.
+pub async fn delete_model_assignments(model_type: &str, model_id: &str) -> laravel::Result<()> {
+    let tenant = Tenant::of_the_work()?;
+    let model_id = <TenantRole as RoleModel>::ModelKey::parse(model_id)?;
+    let tables = [
+        (
+            TenantRole::MODEL_ROLES,
+            TenantRole::ROLE_PIVOT_KEY,
+            TenantRole::META.table,
+            TenantRole::META.key.name(),
+        ),
+        (
+            TenantPermission::MODEL_PERMISSIONS,
+            TenantRole::PERMISSION_PIVOT_KEY,
+            TenantPermission::META.table,
+            TenantPermission::META.key.name(),
+        ),
+    ];
+    db::transaction(async |_| {
+        for (assignments, foreign, grants, key) in tables {
+            let of_the_tenant = db::table(grants)
+                .filter(db::col(COLUMN).eq(tenant.as_str()))
+                .select([key]);
+            db::table(assignments)
+                .filter(
+                    db::col("model_type").eq(model_type)
+                        & db::col(TenantRole::MODEL_MORPH_KEY).eq(model_id)
+                        & db::col(foreign).is_in(of_the_tenant),
+                )
+                .delete()
+                .await?;
+        }
+        Ok(())
+    })
+    .await
 }
 
 impl PermissionModel for TenantPermission {
