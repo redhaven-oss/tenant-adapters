@@ -10,7 +10,7 @@ use laravel::model::create;
 use laravel::time::SignedDuration;
 use redhaven_tenant::{Current, Tenancy};
 use redhaven_tenant_spatie_activitylog::{Error, TenantActivityQuery};
-use spatie_activitylog::ActivityQuery;
+use spatie_activitylog::{ActivityQuery, ModelRef};
 
 redhaven_tenant::tenancy!(Tenancy::new("tenant-adapters-tests"));
 
@@ -166,6 +166,46 @@ async fn each_filter_of_the_query_reads_the_activities_of_the_tenant_alone() -> 
         );
     }
     Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn the_filters_of_a_model_read_the_activities_of_that_model() -> laravel::Result<()> {
+    let query = TenantActivityQuery::default;
+    let read = async |query| -> laravel::Result<Vec<String>> {
+        let activities = read(query).await?;
+        Ok(activities
+            .into_iter()
+            .map(|activity| activity.description)
+            .collect())
+    };
+
+    redhaven_tenant::enter(tenant("acme"), async {
+        let first = create!(Article { title: "First" }).await?;
+        let second = create!(Article { title: "Second" }).await?;
+        logger()
+            .await?
+            .activity()
+            .performed_on(ModelRef::of(&first))
+            .caused_by(ModelRef::of(&second))
+            .log("first, by second")
+            .await?;
+
+        assert_eq!(
+            read(query().for_model(&first)).await?,
+            ["created", "first, by second"]
+        );
+        assert_eq!(read(query().for_model(&second)).await?, ["created"]);
+        assert_eq!(
+            read(query().caused_by_model(&second)).await?,
+            ["first, by second"]
+        );
+        assert_eq!(
+            read(query().caused_by_model(&first)).await?,
+            Vec::<String>::new()
+        );
+        Ok(())
+    })
+    .await
 }
 
 #[laravel::test(app = common::create)]
