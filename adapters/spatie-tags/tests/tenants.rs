@@ -9,6 +9,7 @@ use laravel::db;
 use laravel::model::update;
 use redhaven_tenant::{Current, Tenancy};
 use redhaven_tenant_spatie_tags::{HasTenantTags, TenantTag, TenantTagQuery, TenantTags};
+use spatie_tags::spatie_translatable::{HasTranslations, Translatable, json};
 use spatie_tags::{TagModel, TagQuery, Taggable, Tags};
 
 redhaven_tenant::tenancy!(Tenancy::new("tenant-adapters-tests"));
@@ -86,6 +87,21 @@ async fn two_tenants_each_have_their_own_tag_of_the_same_name() -> laravel::Resu
     assert_eq!(
         listed.iter().map(|tag| tag.id).collect::<Vec<_>>(),
         [acme.id]
+    );
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn two_tenants_whose_ids_differ_in_case_have_their_own_tags() -> laravel::Result<()> {
+    in_tenant("acme", tag("lower")).await?;
+    in_tenant("Acme", tag("upper")).await?;
+
+    let lower = in_tenant("acme", async { Tags::<TenantTag>::ordered().get().await }).await?;
+    let upper = in_tenant("Acme", async { Tags::<TenantTag>::ordered().get().await }).await?;
+
+    assert_eq!(
+        (names(&lower), names(&upper)),
+        (vec!["lower".to_owned()], vec!["upper".to_owned()])
     );
     Ok(())
 }
@@ -347,7 +363,10 @@ async fn the_writes_of_names_find_or_create_the_tags_of_the_work_s_tenant() -> l
             .sync_names_with_type(&tags, &["red"], Some("color"))
             .await?;
         let detached = taggable.detach_names(&tags, &["Zig", "Rust"], None).await?;
-        let has = taggable.has_name(&tags, "red", Some("color")).await?;
+        let has = (
+            taggable.has_name(&tags, "red", Some("color")).await?,
+            taggable.has_name(&tags, "Zig", None).await?,
+        );
         let translated = taggable.translated(&tags).await?;
         Ok((
             names(&attached),
@@ -367,7 +386,7 @@ async fn the_writes_of_names_find_or_create_the_tags_of_the_work_s_tenant() -> l
     assert_eq!(seen.1, ["Go", "Zig"]);
     assert_eq!(seen.2, ["red"]);
     assert_eq!(seen.3, 1);
-    assert!(seen.4);
+    assert_eq!(seen.4, (true, false));
     assert_eq!(seen.5, [Some("go".to_owned()), Some("red".to_owned())]);
     assert_eq!(
         rows().await?,
@@ -379,6 +398,21 @@ async fn the_writes_of_names_find_or_create_the_tags_of_the_work_s_tenant() -> l
             row("globex", "rust"),
         ]
     );
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn a_tag_s_translations_are_its_names_and_its_slugs() -> laravel::Result<()> {
+    let names = json!({ "en": "Rust", "fr": "Rouille" });
+    let mut created = in_tenant("acme", tags().create(names, None)).await?;
+
+    let settings = Translatable::default();
+    let translations = created.translations(&settings);
+
+    let name = translations.get_translation_without_fallback("name", "fr")?;
+    let slug = translations.get_translation_without_fallback("slug", "en")?;
+    assert_eq!((name, slug), (json!("Rouille"), json!("rust")));
+    assert_eq!(translations.get_translated_locales("name")?, ["en", "fr"]);
     Ok(())
 }
 
