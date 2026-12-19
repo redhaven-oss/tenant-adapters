@@ -8,7 +8,7 @@ use common::*;
 use laravel::db;
 use redhaven_tenant::{Current, Tenancy};
 use redhaven_tenant_spatie_permission::{Error, TenantRole, TenantTeamRole};
-use spatie_permission::{GrantModel, PermissionModel, RoleModel};
+use spatie_permission::{GrantModel, PermissionAttached, PermissionModel, RoleModel};
 
 redhaven_tenant::tenancy!(Tenancy::new("tenant-adapters-tests"));
 
@@ -351,6 +351,69 @@ async fn two_tenants_have_two_teams_of_one_key() -> laravel::Result<()> {
         [row("acme", "editor"), row("acme", "member")]
     );
     assert_eq!(count("model_has_roles").await?, 2);
+    Ok(())
+}
+
+/// MySQL and MariaDB compare text without case by default. The tenant column compares it exactly,
+/// as PostgreSQL and SQLite do, so `acme` and `Acme` are two tenants.
+#[laravel::test(app = common::create)]
+async fn two_tenants_whose_ids_differ_in_case_have_two_roles() -> laravel::Result<()> {
+    redhaven_tenant::enter(tenant("acme"), async {
+        registrar::<TenantRole>()
+            .await?
+            .create_role("admin", "web", None)
+            .await
+    })
+    .await?;
+
+    let found = redhaven_tenant::enter(tenant("Acme"), async {
+        let registrar = registrar::<TenantRole>().await?;
+        let found = registrar.find_role("admin", "web", None).await;
+        registrar.create_role("admin", "web", None).await?;
+        Ok::<_, laravel::Error>(found)
+    })
+    .await?;
+
+    assert!(found.is_err_and(|error| does_not_exist(&error)));
+    let mut roles = rows("roles").await?;
+    roles.sort();
+    assert_eq!(roles, [row("Acme", "admin"), row("acme", "admin")]);
+    Ok(())
+}
+
+fn with_teams_and_events() -> laravel::foundation::Application {
+    common::with_teams()
+        .with_env("PERMISSION_EVENTS", "true")
+        .refresh_database()
+        .create()
+}
+
+/// Spatie's events name the team of a role whose permissions change. A role of no team has none.
+#[laravel::test(app = with_teams_and_events)]
+async fn a_change_to_a_team_s_role_names_its_team() -> laravel::Result<()> {
+    let events = laravel::event::fake();
+    redhaven_tenant::enter(tenant("acme"), async {
+        let registrar = registrar::<TenantTeamRole>().await?;
+        let editor = registrar.create_role("editor", "web", Some("7")).await?;
+        let member = registrar.create_role("member", "web", None).await?;
+        registrar.create_permission("edit", "web").await?;
+        for role in [&editor, &member] {
+            registrar
+                .role(role)
+                .await?
+                .give_permission_to("edit")
+                .await?;
+        }
+        Ok::<_, laravel::Error>(())
+    })
+    .await?;
+
+    events
+        .assert_dispatched_times::<PermissionAttached>(2)
+        .assert_dispatched_where::<PermissionAttached>(|event| {
+            event.subject.team_id.as_deref() == Some("7")
+        })
+        .assert_dispatched_where::<PermissionAttached>(|event| event.subject.team_id.is_none());
     Ok(())
 }
 
