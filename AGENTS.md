@@ -1,0 +1,50 @@
+# tenant-adapters
+
+Each crate of `adapters/` makes one Laravel Rust package tenant-aware, through `redhaven-tenant`. Each one is published on its own, with its own version.
+
+Run `scripts/check` before you finish a change. It runs what CI runs on SQLite. CI also runs the tests on PostgreSQL, MySQL, and MariaDB. To run them on one of those, set `TENANT_ADAPTERS_TEST_DATABASE` to its URL, as `.github/workflows/tests.yml` does.
+
+## Rules are checks
+
+Each rule of this repository is a check, and each failure names its fix.
+
+For the workspace:
+
+- `Cargo.toml`: the lints for each target. `clippy.toml`: what a test may do that the library may not. A banned function or type goes there, with its fix as the `reason`. A spawn that loses the tenant is banned there.
+- `rules/src/lib.rs`: the lints of each adapter's library. Each adapter's `src/lib.rs` starts with the same block.
+- `rules/tests/architecture.rs`, for each adapter in `ADAPTERS`:
+  - Which module uses which, in its `layers`, and which modules use each framework surface, in its `surfaces` and in `SURFACES`.
+  - No hidden item of the framework, no `//` comments in the library, and no doc lines on items that aren't `pub`.
+  - No logic in a function named `new` or in an `impl Default`, because cargo-mutants makes no mutant there.
+  - Its name is `redhaven-tenant-<vendor>-<package>`. It depends on `redhaven-tenant = "1"` and on the package it adapts, and never on `redhaven-tenantry`.
+  - It declares each table that holds tenant rows with `tenant_table!`.
+  - It has the features `database-mysql`, `database-postgres`, and `database-sqlite`, the docs.rs metadata, and an `exclude` that names each tool of the repository.
+  - It has the tests in `TESTS`, a README with `## Limits` and `## Upstream limits`, and an oracle in `with-tenantry/tests/`.
+  - No name of a `Deployment` in `with-tenantry/tests/` starts another, because those tests find the tenants' databases by the prefix of the name.
+  - Each member of the workspace outside `adapters/` has `publish = false`. So does each package that the workspace excludes, and `scripts/check` runs its tests.
+- `.github/CODEOWNERS` names each file that holds rules. The `rules` job of CI warns when a pull request changes one.
+
+For each adapter, in `adapters/<folder>/`:
+
+- `tests/no_tenancy.rs`: a program without a tenancy package names the tenant tables, and works in a tenant, in central, and outside both.
+- `tests/tenants.rs`: the tenants' rows stay apart, and the delete of a tenant removes each of its rows.
+- `tests/tenant_tables.rs`: the schema holds the tenant column, and each foreign key that the delete of a tenant needs.
+- `tests/production.rs`: applications in the `production` environment, on databases of their own, with writers at once.
+- `tests/lifecycle.rs`: a Stateright model of one tenant's rows through create, work, and delete, with a crash at any step. `AWAITS` lists each step of the adapter that the model runs, and the check fails when a step is missing.
+- `with-tenantry/tests/<adapter>.rs`: the adapter with Tenantry. `with-old-tenantry/tests/<adapter>.rs`: the adapter refuses Tenantry 0.12.0, and the error names it.
+- `with-tenantry/tests/<adapter>_oracle/`: random work of several tenants. After each step, it checks that no row was read or written across tenants, and that the delete of a tenant left none of its rows. `OPEN` in its `known.rs` lists the open findings. A fix removes its entry.
+- `scripts/semver <folder>`: CI compares the adapter's public API with its version on crates.io. A break needs a new minor version in its `Cargo.toml`.
+- `scripts/mutants-in-diff --adapter <folder>`: CI runs it on each pull request, on each database. A missed mutant is a changed line that no test checks. Run `scripts/mutants-in-diff --last` to see them on SQLite before you push.
+- A tag `<folder>-v<version>` on main, such as `spatie-permission-v0.1.0`, publishes the adapter, from `.github/workflows/release.yml`.
+
+When a review corrects the same mistake twice, add a check instead of a line in this file. Take the first that fits: a type that makes the mistake impossible, a `clippy.toml` entry, a lint, a rule in `rules/tests/architecture.rs`, a behaviour test. Write its message for the next agent, and name the fix in it.
+
+## A new adapter
+
+1. Add its folder to `adapters/` and to `members` of `Cargo.toml`.
+2. Add it to `ADAPTERS` in `rules/tests/architecture.rs`, with its layers and surfaces.
+3. Add its tests, its README, its oracle, and its lines in `.github/CODEOWNERS`. `cargo test -p redhaven-tenant-adapters-rules` names each one that is missing.
+
+## Docs
+
+Write doc comments in short sentences, one fact each, in the crate's own words. One thing has one name everywhere. `ROADMAP.md` lists the gaps, and what each adapter does about them.

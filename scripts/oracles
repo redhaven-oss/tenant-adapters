@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Runs the cross-tenant oracle of each adapter: each test binary of `with-tenantry` whose name ends
+# in `_oracle`. `TENANT_ADAPTERS_ORACLE_SEED` and `TENANT_ADAPTERS_ORACLE_STEPS` set its seed and
+# its steps. `.github/workflows/oracle.yml` runs it each night with a new seed.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+tests=()
+for main in with-tenantry/tests/*_oracle/main.rs; do
+  tests+=(--test "$(basename "$(dirname "$main")")")
+done
+cargo test -p redhaven-tenant-adapters-with-tenantry "${tests[@]}" -- --nocapture

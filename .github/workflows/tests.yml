@@ -1,0 +1,190 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  # The folder of each adapter, for the matrix of the jobs that run on each one.
+  adapters:
+    runs-on: ubuntu-latest
+    outputs:
+      folders: ${{ steps.list.outputs.folders }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - id: list
+        run: echo "folders=$(scripts/adapters folders | jq -Rsc 'split("\n") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
+
+  # Compares the public API of each adapter with its version on crates.io, a job for each.
+  semver:
+    needs: adapters
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        adapter: ${{ fromJSON(needs.adapters.outputs.folders) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-semver-checks
+      - run: scripts/semver "${{ matrix.adapter }}"
+
+  # Names each file of the pull request that holds rules of the repository, in a warning. It never
+  # fails.
+  rules:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - run: echo "## Files that hold rules" >> "$GITHUB_STEP_SUMMARY"
+      - run: scripts/rules-changed
+
+  tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: tenant_adapters
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: secret
+          MYSQL_DATABASE: tenant_adapters
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -uroot -psecret"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mariadb:
+        image: mariadb:11.7
+        env:
+          MARIADB_ROOT_PASSWORD: secret
+          MARIADB_DATABASE: tenant_adapters
+        ports: ["3307:3306"]
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          # `with-old-tenantry` is a package outside the workspace, with a build folder of its own.
+          workspaces: |
+            . -> target
+            with-old-tenantry -> target
+      - name: Checks, and the tests on SQLite
+        run: scripts/check
+      - name: PostgreSQL
+        run: |
+          cargo test
+          cargo test --manifest-path with-old-tenantry/Cargo.toml
+        env:
+          TENANT_ADAPTERS_TEST_DATABASE: postgres://postgres:secret@127.0.0.1:5432/tenant_adapters
+      - name: MySQL
+        run: |
+          cargo test
+          cargo test --manifest-path with-old-tenantry/Cargo.toml
+        env:
+          TENANT_ADAPTERS_TEST_DATABASE: mysql://root:secret@127.0.0.1:3306/tenant_adapters
+      # The production tests and the tests with Tenantry run here too. They run in the
+      # `production` environment, on databases of their own, so they need no `refresh_database`.
+      - name: MariaDB, with snapshot isolation as production has it
+        run: |
+          cargo test
+          cargo test --manifest-path with-old-tenantry/Cargo.toml
+        env:
+          TENANT_ADAPTERS_TEST_DATABASE: mariadb://root:secret@127.0.0.1:3307/tenant_adapters
+      # Without snapshot isolation, MariaDB's writers wait for each other, as on MySQL, so the
+      # production tests run again. So do the tests with Tenantry, whose users often turn the
+      # setting off, as its tests ask.
+      - name: Turn off snapshot isolation on MariaDB
+        run: mysql -h 127.0.0.1 -P 3307 -uroot -psecret -e "SET GLOBAL innodb_snapshot_isolation = OFF"
+      - name: MariaDB without snapshot isolation, the production tests, and with Tenantry
+        run: |
+          for crate in $(scripts/adapters names); do
+            cargo test -p "$crate" --test production
+          done
+          cargo test -p redhaven-tenant-adapters-with-tenantry
+        env:
+          TENANT_ADAPTERS_TEST_DATABASE: mariadb://root:secret@127.0.0.1:3307/tenant_adapters
+
+  # The mutants in the pull request's own lines, on each database: a job for each adapter and
+  # shard. Each shard tests a quarter of the adapter's mutants, so the four run at the same time.
+  mutants:
+    if: github.event_name == 'pull_request'
+    needs: adapters
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        adapter: ${{ fromJSON(needs.adapters.outputs.folders) }}
+        shard: [0, 1, 2, 3]
+    env:
+      ADAPTER: ${{ matrix.adapter }}
+      SHARD: ${{ matrix.shard }}/4
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: tenant_adapters
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: secret
+          MYSQL_DATABASE: tenant_adapters
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -uroot -psecret"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mariadb:
+        image: mariadb:11.7
+        env:
+          MARIADB_ROOT_PASSWORD: secret
+          MARIADB_DATABASE: tenant_adapters
+        ports: ["3307:3306"]
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants,cargo-nextest
+      - name: Mutants on SQLite
+        run: scripts/mutants-in-diff --adapter "$ADAPTER" --shard "$SHARD"
+      - name: Mutants on PostgreSQL
+        run: scripts/mutants-in-diff --adapter "$ADAPTER" --shard "$SHARD"
+        env:
+          TENANT_ADAPTERS_TEST_DATABASE: postgres://postgres:secret@127.0.0.1:5432/tenant_adapters
+      - name: Mutants on MySQL
+        run: scripts/mutants-in-diff --adapter "$ADAPTER" --shard "$SHARD"
+        env:
+          TENANT_ADAPTERS_TEST_DATABASE: mysql://root:secret@127.0.0.1:3306/tenant_adapters
+      - name: Mutants on MariaDB
+        run: scripts/mutants-in-diff --adapter "$ADAPTER" --last --shard "$SHARD"
+        env:
+          TENANT_ADAPTERS_TEST_DATABASE: mariadb://root:secret@127.0.0.1:3307/tenant_adapters
