@@ -7,9 +7,12 @@ mod common;
 use common::*;
 use laravel::db;
 use redhaven_tenant::{Current, Tenancy};
-use redhaven_tenant_spatie_medialibrary::{Error, TenantRepository, TenantTemporaryUpload};
+use redhaven_tenant_spatie_medialibrary::{
+    Error, TenantPathGenerator, TenantRepository, TenantTemporaryUpload,
+};
 use spatie_medialibrary::Repository;
 use spatie_medialibrary::uploads::{MediaRequestItem, TemporaryUploads, UploadRules};
+use spatie_medialibrary::{DefaultPathGenerator, PathGenerator};
 
 redhaven_tenant::tenancy!(Tenancy::new("tenant-adapters-tests"));
 
@@ -128,6 +131,52 @@ async fn each_file_of_a_tenant_is_in_the_tenant_s_directory() -> laravel::Result
     })
     .await?;
     assert_eq!(bytes, b"acme.txt");
+    Ok(())
+}
+
+/// Spatie puts a media item's conversions and its responsive images in directories of their own.
+/// Each is in the tenant's directory.
+#[laravel::test(app = common::create)]
+async fn each_directory_of_a_tenant_s_media_item_is_in_the_tenant_s_directory()
+-> laravel::Result<()> {
+    let acme = add_in(tenant("acme"), "acme.txt").await?;
+    let central = add_in(Current::Central, "central.txt").await?;
+    let paths = TenantPathGenerator(DefaultPathGenerator::default());
+
+    let in_acme = redhaven_tenant::enter(tenant("acme"), async {
+        [
+            paths.directory(&acme),
+            paths.conversions_directory(&acme),
+            paths.responsive_directory(&acme),
+        ]
+    })
+    .await;
+    let in_central = redhaven_tenant::enter(Current::Central, async {
+        [
+            paths.directory(&central),
+            paths.conversions_directory(&central),
+            paths.responsive_directory(&central),
+        ]
+    })
+    .await;
+
+    let spatie = DefaultPathGenerator::default();
+    assert_eq!(
+        in_acme,
+        [
+            format!("tenants/acme/{}", spatie.directory(&acme)),
+            format!("tenants/acme/{}", spatie.conversions_directory(&acme)),
+            format!("tenants/acme/{}", spatie.responsive_directory(&acme)),
+        ]
+    );
+    assert_eq!(
+        in_central,
+        [
+            spatie.directory(&central),
+            spatie.conversions_directory(&central),
+            spatie.responsive_directory(&central),
+        ]
+    );
     Ok(())
 }
 
