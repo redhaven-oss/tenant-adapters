@@ -1,0 +1,33 @@
+# The owner reviews each pull request. A pull request of another person merges only after the
+# owner approves it. The last line that matches a file names its owner, so this line is first.
+*                                                   @therecluse26
+
+# The files that hold the rules of the repository, and the checks that run them. The `rules` job
+# of CI warns on a pull request that changes one, so a rule doesn't loosen in the change that
+# breaks it. `rules/tests/architecture.rs` checks that each adapter's files are here.
+
+# Lints and bans, and the lint list of each adapter's library.
+/clippy.toml                                        @therecluse26
+/Cargo.toml                                         @therecluse26
+/rules/                                             @therecluse26
+
+# Each adapter: its manifest, its lint list, its life-cycle model and its `AWAITS`, and the test
+# that each of its tables holds tenant rows.
+/adapters/spatie-permission/Cargo.toml              @therecluse26
+/adapters/spatie-permission/src/lib.rs              @therecluse26
+/adapters/spatie-permission/tests/lifecycle.rs      @therecluse26
+/adapters/spatie-permission/tests/tenant_tables.rs  @therecluse26
+
+# The open findings of each oracle, whose forms it leaves out.
+/with-tenantry/tests/spatie_permission_oracle/known.rs  @therecluse26
+
+# The checks, CI, and how mutants run.
+/scripts/                                           @therecluse26
+/.github/                                           @therecluse26
+/.config/nextest.toml                               @therecluse26
+/.cargo/mutants.toml                                @therecluse26
+
+# What an agent reads, and the hook that runs the checks.
+/AGENTS.md                                          @therecluse26
+/CLAUDE.md                                          @therecluse26
+/.claude/                                           @therecluse26

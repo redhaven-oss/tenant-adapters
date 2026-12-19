@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Compares the public API of each adapter with its last version on crates.io. `scripts/semver
+# spatie-permission` checks one adapter, by its folder. A break needs a new minor version in the
+# adapter's `Cargo.toml` while it is 0.x. An adapter that crates.io doesn't have yet has no version
+# to compare with. A package with `publish = false` has no public API, and no adapter has one.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+folders=("$@")
+if [ ${#folders[@]} -eq 0 ]; then
+  mapfile -t folders < <(scripts/adapters folders)
+fi
+
+for folder in "${folders[@]}"; do
+  crate=$(scripts/adapters versions | awk -v folder="$folder" '$1 == folder { print $2 }')
+  if [ -z "$crate" ]; then
+    echo "adapters/$folder is no adapter. Name the folder of one: $(scripts/adapters folders | paste -sd ' ')." >&2
+    exit 1
+  fi
+  if ! info=$(cargo info "$crate" --registry crates-io 2>&1); then
+    if grep -q "could not find \`$crate\`" <<<"$info"; then
+      echo "$crate isn't on crates.io yet, so it has no version to compare with."
+      continue
+    fi
+    printf '%s\n' "$info" >&2
+    exit 1
+  fi
+  # An application's own `laravel-rust` selects the database driver. An adapter needs one to build.
+  cargo semver-checks -p "$crate" --only-explicit-features --features database-sqlite
+done

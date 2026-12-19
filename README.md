@@ -1,0 +1,15 @@
+# tenant-adapters
+
+Adapters that make Laravel Rust packages tenant-aware, through [`redhaven-tenant`](https://crates.io/crates/redhaven-tenant).
+
+Each adapter is a crate of its own, with its own version, published to crates.io. It reads the work's tenant from `redhaven-tenant`, so it works with any tenancy package that speaks it, such as [Tenantry](https://crates.io/crates/redhaven-tenantry). A program without a tenancy package works as it does with the package alone.
+
+| Crate | Adapts | Folder |
+| --- | --- | --- |
+| [`redhaven-tenant-spatie-permission`](adapters/spatie-permission/README.md) | `spatie-laravel-permission` | `adapters/spatie-permission/` |
+
+Each adapter's README says how a tenant maps onto the package's tables, its limits, and what the package doesn't expose yet. [`ROADMAP.md`](ROADMAP.md) lists the gaps. [`CONTRIBUTING.md`](CONTRIBUTING.md) says how to work here, and [`AGENTS.md`](AGENTS.md) lists the checks.
+
+## License
+
+MIT.

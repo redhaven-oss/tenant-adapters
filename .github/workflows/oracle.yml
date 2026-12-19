@@ -1,0 +1,72 @@
+name: Oracle
+
+# The cross-tenant oracle of each adapter with a new seed each night, and more steps than the
+# tests run. A failure prints its seed: run the adapter's oracle with that
+# `TENANT_ADAPTERS_ORACLE_SEED` to see it again.
+on:
+  schedule:
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: The seed, or empty for the run's ID
+        required: false
+
+jobs:
+  oracle:
+    runs-on: ubuntu-latest
+    env:
+      TENANT_ADAPTERS_ORACLE_SEED: ${{ inputs.seed || github.run_id }}
+      TENANT_ADAPTERS_ORACLE_STEPS: 2000
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: tenant_adapters
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: secret
+          MYSQL_DATABASE: tenant_adapters
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -uroot -psecret"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mariadb:
+        image: mariadb:11.7
+        env:
+          MARIADB_ROOT_PASSWORD: secret
+          MARIADB_DATABASE: tenant_adapters
+        ports: ["3307:3306"]
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: echo "Seed $TENANT_ADAPTERS_ORACLE_SEED, $TENANT_ADAPTERS_ORACLE_STEPS steps" >> "$GITHUB_STEP_SUMMARY"
+      # Each adapter's oracle is a test binary of `with-tenantry` whose name ends in `_oracle`.
+      # Each database runs even when one before it fails.
+      - name: SQLite
+        run: scripts/oracles
+      - name: PostgreSQL
+        if: ${{ !cancelled() }}
+        run: scripts/oracles
+        env:
+          TENANT_ADAPTERS_TEST_DATABASE: postgres://postgres:secret@127.0.0.1:5432/tenant_adapters
+      - name: MySQL
+        if: ${{ !cancelled() }}
+        run: scripts/oracles
+        env:
+          TENANT_ADAPTERS_TEST_DATABASE: mysql://root:secret@127.0.0.1:3306/tenant_adapters
+      - name: MariaDB, with snapshot isolation as production has it
+        if: ${{ !cancelled() }}
+        run: scripts/oracles
+        env:
+          TENANT_ADAPTERS_TEST_DATABASE: mariadb://root:secret@127.0.0.1:3307/tenant_adapters

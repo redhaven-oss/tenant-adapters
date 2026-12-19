@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# The checks that CI runs on SQLite. Run it before you finish a change.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+# Each adapter alone, without the dev-dependencies, as `cargo publish` builds it. An
+# application's own `laravel-rust` selects the database driver. An adapter needs one to build.
+for crate in $(scripts/adapters names); do
+  RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p "$crate" --features database-sqlite
+done
+cargo test
+
+# The tests with Tenantry 0.12.0, a package outside the workspace. See its `Cargo.toml`.
+# `rules/tests/architecture.rs` checks that this list has each package that the workspace excludes.
+for package in with-old-tenantry; do
+  outside=(--manifest-path "$package/Cargo.toml")
+  cargo fmt --check "${outside[@]}"
+  cargo clippy "${outside[@]}" --all-targets -- -D warnings
+  cargo test "${outside[@]}"
+done

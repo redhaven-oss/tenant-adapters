@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Publishes one adapter to crates.io: `scripts/publish spatie-permission`, by its folder. An adapter
+# whose version crates.io has already stays out, so a run after one that uploaded it publishes
+# nothing. `.github/workflows/release.yml` runs it on the adapter's tag. The other arguments go to
+# `cargo publish`: `scripts/publish spatie-permission --dry-run` uploads nothing.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+folder=${1:?name the folder of the adapter to publish, such as spatie-permission}
+shift
+read -r _ crate version < <(scripts/adapters versions | awk -v folder="$folder" '$1 == folder') || true
+if [ -z "${crate:-}" ]; then
+  echo "adapters/$folder is no adapter. Name the folder of one: $(scripts/adapters folders | paste -sd ' ')." >&2
+  exit 1
+fi
+
+if info=$(cargo info "$crate@$version" --registry crates-io 2>&1) &&
+  grep -qE "^version: $version( |$)" <<<"$info"; then
+  echo "crates.io has $crate $version, so this run doesn't publish it again."
+  exit 0
+elif ! grep -q "could not find \`$crate@$version\`" <<<"$info"; then
+  printf '%s\n' "$info" >&2
+  exit 1
+fi
+echo "crates.io doesn't have $crate $version yet, so this run publishes it."
+# An application's own `laravel-rust` selects the database driver. An adapter needs one to build.
+cargo publish -p "$crate" --features database-sqlite "$@"

@@ -1,0 +1,56 @@
+name: Release
+
+# Publishes one adapter to crates.io when its tag is pushed: the adapter's folder, `-v`, and its
+# version, such as `spatie-permission-v0.1.0`. The tag names a commit of main, and the version in
+# the adapter's `Cargo.toml`. The job reads the secret `CARGO_REGISTRY_TOKEN` of the environment
+# `release`: a crates.io token that may publish each adapter. Let only a tag of an adapter use that
+# environment, so that a workflow on a branch can't read the token. Let only an admin push such a
+# tag, with a ruleset such as "Release tags" of the repository redhaven-oss/tenantry.
+on:
+  push:
+    tags: ["*-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-semver-checks
+      - name: The tag names a commit of main, an adapter, and the version in its Cargo.toml
+        id: tag
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "The tag $GITHUB_REF_NAME names a commit that main doesn't have. Tag a commit of main." >&2
+            exit 1
+          fi
+          folder=${GITHUB_REF_NAME%-v*}
+          read -r _ crate version < <(scripts/adapters versions | awk -v folder="$folder" '$1 == folder') || true
+          if [ -z "${crate:-}" ]; then
+            echo "The tag $GITHUB_REF_NAME names no adapter. A tag is an adapter's folder, -v, and its version: $(scripts/adapters versions | awk '{ printf "%s-v%s ", $1, $3 }')" >&2
+            exit 1
+          fi
+          if [ "$GITHUB_REF_NAME" != "$folder-v$version" ]; then
+            echo "The tag $GITHUB_REF_NAME isn't $folder-v$version, the version in adapters/$folder/Cargo.toml." >&2
+            exit 1
+          fi
+          echo "folder=$folder" >> "$GITHUB_OUTPUT"
+      - name: Checks, and the tests on SQLite
+        run: scripts/check
+      - name: The public API against crates.io
+        run: scripts/semver "${{ steps.tag.outputs.folder }}"
+      - name: Publish
+        run: scripts/publish "${{ steps.tag.outputs.folder }}"
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}

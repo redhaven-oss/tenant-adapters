@@ -1,0 +1,18 @@
+[package]
+name = "redhaven-tenant-adapters-rules"
+edition.workspace = true
+rust-version.workspace = true
+description = "The rules of the repository, as tests that read each adapter. Never published."
+license.workspace = true
+repository.workspace = true
+# It holds rules alone. `tests/architecture.rs` checks that each member that isn't an adapter has
+# this line.
+publish = false
+
+# Its library is empty, and needs nothing.
+[dev-dependencies]
+proc-macro2 = { version = "1", features = ["span-locations"] }
+syn = { version = "2", features = ["full", "visit"] }
+
+[lints]
+workspace = true

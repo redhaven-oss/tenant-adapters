@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Names the published adapters of the workspace, one on each line, for the other scripts:
+#   scripts/adapters names     redhaven-tenant-spatie-permission
+#   scripts/adapters folders   spatie-permission
+#   scripts/adapters versions  spatie-permission redhaven-tenant-spatie-permission 0.1.0
+# An adapter is a package of `adapters/`. `rules/tests/architecture.rs` checks that each one is
+# published, and that no other package is.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+cargo metadata --no-deps --format-version 1 | jq -r --arg root "$PWD/adapters/" --arg what "${1:-names}" '
+  .packages[]
+  | select(.manifest_path | startswith($root))
+  | (.manifest_path | ltrimstr($root) | rtrimstr("/Cargo.toml")) as $folder
+  | if $what == "folders" then $folder
+    elif $what == "versions" then "\($folder) \(.name) \(.version)"
+    else .name end
+' | sort
