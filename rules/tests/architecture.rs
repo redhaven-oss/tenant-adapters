@@ -640,6 +640,69 @@ fn each_adapter_builds_alone_and_on_docs_rs() {
 }
 
 #[test]
+fn no_name_of_a_deployment_with_tenantry_starts_another() {
+    let mut names = Vec::new();
+    let mut broken = Vec::new();
+    let mut folders = vec![root().join("with-tenantry/tests")];
+    while let Some(folder) = folders.pop() {
+        for entry in fs::read_dir(&folder).expect("with-tenantry/tests is readable") {
+            let path = entry.expect("with-tenantry/tests is readable").path();
+            if path.is_dir() {
+                folders.push(path);
+                continue;
+            }
+            if path.extension().is_none_or(|extension| extension != "rs") {
+                continue;
+            }
+            let file = path
+                .strip_prefix(root())
+                .expect("a file of the repository")
+                .display()
+                .to_string();
+            let text = fs::read_to_string(&path).expect("a test file is readable");
+            for (index, line) in text.lines().enumerate() {
+                let Some((_, after)) = line.split_once("Deployment::new(") else {
+                    continue;
+                };
+                let at = format!("{file}:{}", index + 1);
+                match after
+                    .trim_start()
+                    .strip_prefix('"')
+                    .and_then(|rest| rest.split_once('"'))
+                {
+                    Some((name, _)) => names.push((name.to_owned(), at)),
+                    None => broken.push(format!(
+                        "{at} names a `Deployment` with no string literal. Give \
+                         `Deployment::new` the name itself, on the same line, such as \
+                         `Deployment::new(\"sp_runs\", mode)`, so that this rule can read it."
+                    )),
+                }
+            }
+        }
+    }
+    assert!(
+        !names.is_empty(),
+        "No test of with-tenantry/ calls `Deployment::new`. If its tests name their databases in \
+         another way now, read that way here."
+    );
+    for (name, at) in &names {
+        for (other, other_at) in &names {
+            if at != other_at && other.starts_with(name.as_str()) {
+                broken.push(format!(
+                    "{at} names a `Deployment` `{name}`, and {other_at} names one `{other}`, which \
+                     starts with it. A test of with-tenantry/ finds the tenants' databases by the \
+                     prefix of its name, so the two tests would see each other's databases. Rename \
+                     one, so that neither name starts the other. Start each name with the \
+                     adapter's own prefix, such as `sp_`."
+                ));
+            }
+        }
+    }
+
+    assert!(broken.is_empty(), "\n{}\n", broken.join("\n"));
+}
+
+#[test]
 fn each_package_outside_the_workspace_is_never_published_and_scripts_check_tests_it() {
     let root_manifest = Manifest::of(".");
     let check = read("scripts/check");

@@ -20,6 +20,7 @@ For the workspace:
   - It declares each table that holds tenant rows with `tenant_table!`.
   - It has the features `database-mysql`, `database-postgres`, and `database-sqlite`, the docs.rs metadata, and an `exclude` that names each tool of the repository.
   - It has the tests in `TESTS`, a README with `## Limits` and `## Upstream limits`, and an oracle in `with-tenantry/tests/`.
+  - No name of a `Deployment` in `with-tenantry/tests/` starts another, because those tests find the tenants' databases by the prefix of the name.
   - Each member of the workspace outside `adapters/` has `publish = false`. So does each package that the workspace excludes, and `scripts/check` runs its tests.
 - `.github/CODEOWNERS` names each file that holds rules. The `rules` job of CI warns when a pull request changes one.
 
