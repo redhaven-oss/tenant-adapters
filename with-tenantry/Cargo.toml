@@ -19,11 +19,13 @@ laravel-rust = { version = "0.4", default-features = false, features = [
 ] }
 # The tests write a PNG of their own, for Spatie's conversions. Spatie already builds it.
 image = { version = "0.25", default-features = false, features = ["png"] }
+redhaven-tenant-spatie-activitylog = { path = "../adapters/spatie-activitylog" }
 redhaven-tenant-spatie-medialibrary = { path = "../adapters/spatie-medialibrary" }
 redhaven-tenant-spatie-permission = { path = "../adapters/spatie-permission" }
 redhaven-tenantry = "0.12.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+spatie-laravel-activitylog = "0.2.6"
 spatie-laravel-medialibrary = "0.1.13"
 spatie-laravel-permission = "0.1.7"
 

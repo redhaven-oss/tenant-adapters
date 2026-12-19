@@ -10,7 +10,7 @@ An adapter makes one package tenant-aware through `redhaven-tenant`, and holds t
 | --- | --- | --- |
 | `redhaven-tenant-spatie-permission` | `spatie-laravel-permission` 0.1.7 | 0.1.0, in this repository. |
 | `redhaven-tenant-spatie-medialibrary` | `spatie-laravel-medialibrary` 0.1.13 | 0.1.0, in this repository. |
-| `redhaven-tenant-spatie-activitylog` | Spatie's activity log port | Planned, in a pull request of its own. |
+| `redhaven-tenant-spatie-activitylog` | `spatie-laravel-activitylog` 0.2.6 | 0.1.0, in this repository. |
 
 ## The gaps
 
@@ -30,6 +30,10 @@ An adapter makes one package tenant-aware through `redhaven-tenant`, and holds t
 | ML-4 | Spatie's console commands run in no tenant. | Stays: they fail with `Error::Outside`. |
 | ML-5 | `redhaven-tenant` names no directory of a tenant. | Stays: the adapter uses Tenantry's, `tenants/<id>`. |
 | ML-6 | A failed add keeps its file when Spatie can't read the row. | Open: in Spatie. |
+| AL-1 | Spatie's migration isn't a function. | Done: the adapter copies it, and a test checks the copy. |
+| AL-2 | Spatie's `ModelActivityLog::query` has no hook. | Stays: the application reads with `TenantActivityQuery`. |
+| AL-3 | Spatie's command `activitylog:clean` runs in no tenant. | Stays: it fails with `Error::Outside`. |
+| AL-4 | A buffer keeps no tenant with each activity. | Stays: a flush writes in the tenant of the flush. |
 | RT-1 | Work after its tenant's delete still runs. | Open: in `redhaven-tenant` and Tenantry. |
 
 ### SP-1: a read can't fail
@@ -110,9 +114,9 @@ Stays.
 
 Open, in `redhaven-tenant` and Tenantry.
 
-- **Before.** In one database, `redhaven_tenantry::run` with a deleted tenant's ID still runs the work. So a late job writes a role or a media item of the deleted tenant, and no delete removes it.
+- **Before.** In one database, `redhaven_tenantry::run` with a deleted tenant's ID still runs the work. So a late job writes a role, a media item, or an activity of the deleted tenant, and no delete removes it.
 - **Why the adapter can't stop it.** `redhaven-tenant` says which tenant the work is for, not whether it exists.
-- **What the adapter has now.** Each adapter's `tests/lifecycle.rs` models it: in one database, a create during the delete leaves a row, and the media library's add leaves its file too. `work_as_a_deleted_tenant_writes_its_rows_in_one_database_alone` and `work_as_a_deleted_tenant_writes_its_media_in_one_database_alone` in `with-tenantry/` check it. With a database for each tenant, the work fails, because the database's connection is gone.
+- **What the adapter has now.** Each adapter's `tests/lifecycle.rs` models it: in one database, a create during the delete leaves a row, and the media library's add leaves its file too. `work_as_a_deleted_tenant_writes_its_rows_in_one_database_alone`, `work_as_a_deleted_tenant_writes_its_media_in_one_database_alone`, and `work_as_a_deleted_tenant_logs_its_activity_in_one_database_alone` in `with-tenantry/` check it. With a database for each tenant, the work fails, because the database's connection is gone.
 - **Done when.** Tenantry's `run` refuses a deleted tenant, or `redhaven-tenant` says that a tenant is gone, and the model's fault in one database is gone.
 
 ### ML-1: Spatie's migrations aren't functions
@@ -166,3 +170,38 @@ Open, in Spatie.
 - **Why the adapter can't fix it.** When the find itself fails, as on a tenant's dropped database, Spatie keeps the file. A disk has no transaction.
 - **What the adapter has now.** `tests/lifecycle.rs` models it: with a database for each tenant, an add during the delete can leave a file of the deleted tenant.
 - **Done when.** Spatie deletes the file of a failed add whatever its find returns, and the model's fault with a database for each tenant is gone.
+
+### AL-1: Spatie's migration isn't a function
+
+Done, until Spatie exposes its migration.
+
+- **Before.** Spatie's provider runs its migration of `activity_log`, which it embeds. A tenancy package's tenant migrations can't call it.
+- **What the adapter has now.** `create_tables` creates the same table, then adds the tenant column. The application registers Spatie's provider with `without_migrations()`. `tests/tenant_tables.rs` checks that `create_tables` makes the table of Spatie's migration and `add_tenant_columns`.
+- **Stays.** A later Spatie release that changes its table fails the test, and needs a new function of the adapter.
+- **Done when.** Spatie gives its migration as a function, and `create_tables` calls it.
+
+### AL-2: Spatie's query reads every tenant's activities
+
+Stays, until Spatie's query takes a hook of the model.
+
+- **Before.** `ModelActivityLog::query` reads `db::table` of the logger's table, with the filters of `ActivityQuery`.
+- **Why the adapter can't reach it.** The query has no hook of the `ActivityRecord`, and `ActivityQuery`'s filters are Spatie's own.
+- **What the adapter has now.** `TenantActivityQuery` has the same filters, and reads the activities of the work's tenant alone. With a database for each tenant, Spatie's query reads the tenant's database, so it holds there. In one database, it reads each tenant's activities: `spatie_s_own_query_reads_the_activities_of_each_tenant_in_one_database` in `tests/tenants.rs` pins it, and `Finding::SpatieQuery` is in `OPEN` of the oracle.
+- **Done when.** Spatie's query reads through a hook of the model, the test asserts that each tenant reads its own activities, and `OPEN` is empty.
+
+### AL-3: the console command runs in no tenant
+
+Stays.
+
+- **Before.** `activitylog:clean` deletes the old activities of the table.
+- **What the adapter has now.** `TenantActivity::clean_activities` deletes the activities of the work's tenant alone. With a tenancy package, the command fails with `Error::Outside`: `the_command_that_cleans_the_log_runs_outside_every_tenant_and_is_refused` in `with-tenantry/` checks it. Without one, it cleans the activities of no tenant, as Spatie alone does.
+- **Done when.** Spatie's command, or the tenancy package, takes a tenant.
+
+### AL-4: a buffer keeps no tenant
+
+Stays, until Spatie's buffer keeps a hook's data with each draft.
+
+- **Before.** A logger with `buffer.enabled` keeps each draft until `flush`, which inserts each one.
+- **Why the adapter can't reach it.** The insert of `ActivityRecord` runs at the flush, and the draft holds no tenant.
+- **What the adapter has now.** A flush writes each activity in the tenant of the flush. `a_buffered_logger_writes_in_the_tenant_of_its_flush` in `tests/tenants.rs` pins it. Spatie's provider refuses a buffer with its observers, so only a logger that the application owns buffers.
+- **Done when.** The draft keeps the tenant of its log, and the flush writes it there.

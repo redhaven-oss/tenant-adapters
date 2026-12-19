@@ -25,6 +25,32 @@ struct Adapter {
 /// Each adapter. A new adapter adds its entry here.
 const ADAPTERS: &[Adapter] = &[
     Adapter {
+        folder: "spatie-activitylog",
+        adapts: "spatie-laravel-activitylog",
+        layers: &["error", "tenant", "model", "query", "schema"],
+        surfaces: &[
+            (
+                "spatie_activitylog",
+                &["model", "query"],
+                "Only `src/model.rs` and `src/query.rs` reach Spatie's crate: its `ActivityRecord`, \
+                 and its `Activity`. Give the other modules plain values.",
+            ),
+            (
+                "laravel::db",
+                &["model", "query", "schema"],
+                "Only `src/model.rs`, `src/query.rs`, and `src/schema.rs` reach the database: the \
+                 insert and the clean, the read, and the migration. Add what you need to one of \
+                 them, and give the other modules plain values, such as the tenant's ID.",
+            ),
+            (
+                "laravel::config",
+                &["tenant"],
+                "Only `src/tenant.rs` reads the application's config: it tells a Tenantry older \
+                 than 0.12.1 by its config section. The adapter has no config of its own.",
+            ),
+        ],
+    },
+    Adapter {
         folder: "spatie-medialibrary",
         adapts: "spatie-laravel-medialibrary",
         layers: &[

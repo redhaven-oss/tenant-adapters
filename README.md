@@ -6,6 +6,7 @@ Each adapter is a crate of its own, with its own version, published to crates.io
 
 | Crate | Adapts | Folder |
 | --- | --- | --- |
+| [`redhaven-tenant-spatie-activitylog`](adapters/spatie-activitylog/README.md) | `spatie-laravel-activitylog` | `adapters/spatie-activitylog/` |
 | [`redhaven-tenant-spatie-medialibrary`](adapters/spatie-medialibrary/README.md) | `spatie-laravel-medialibrary` | `adapters/spatie-medialibrary/` |
 | [`redhaven-tenant-spatie-permission`](adapters/spatie-permission/README.md) | `spatie-laravel-permission` | `adapters/spatie-permission/` |
 

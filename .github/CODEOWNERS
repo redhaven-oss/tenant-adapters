@@ -13,6 +13,10 @@
 
 # Each adapter: its manifest, its lint list, its life-cycle model and its `AWAITS`, and the test
 # that each of its tables holds tenant rows.
+/adapters/spatie-activitylog/Cargo.toml             @therecluse26
+/adapters/spatie-activitylog/src/lib.rs             @therecluse26
+/adapters/spatie-activitylog/tests/lifecycle.rs     @therecluse26
+/adapters/spatie-activitylog/tests/tenant_tables.rs  @therecluse26
 /adapters/spatie-medialibrary/Cargo.toml            @therecluse26
 /adapters/spatie-medialibrary/src/lib.rs            @therecluse26
 /adapters/spatie-medialibrary/tests/lifecycle.rs    @therecluse26
@@ -23,6 +27,7 @@
 /adapters/spatie-permission/tests/tenant_tables.rs  @therecluse26
 
 # The open findings of each oracle, whose forms it leaves out.
+/with-tenantry/tests/spatie_activitylog_oracle/known.rs  @therecluse26
 /with-tenantry/tests/spatie_medialibrary_oracle/known.rs  @therecluse26
 /with-tenantry/tests/spatie_permission_oracle/known.rs  @therecluse26
 

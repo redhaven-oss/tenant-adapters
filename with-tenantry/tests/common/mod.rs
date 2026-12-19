@@ -31,6 +31,19 @@ pub struct Account {
     pub remember_token: Option<RememberToken>,
 }
 
+/// A post, whose creates, updates, and deletes Spatie's observers log in `TenantActivity`.
+#[model(table = "posts", morph = "post")]
+pub struct Post {
+    pub id: i64,
+    pub title: String,
+}
+
+impl spatie_activitylog::ActivityModel for Post {
+    fn get_activitylog_options(&self) -> spatie_activitylog::LogOptions {
+        spatie_activitylog::LogOptions::defaults().log_only(["title"])
+    }
+}
+
 /// Spatie's media library with the tenants, as the adapter's README sets it up. Its conversions
 /// run in [`Convert`], which carries the tenant. A photo has the conversion `thumb`.
 pub fn media_library() -> MediaLibrary {
@@ -143,8 +156,9 @@ impl Deployment {
 
     /// The application, with Tenantry in the deployment's mode, as `configure` gives it. It has
     /// each Spatie package that an adapter adapts, as an application with several of them does:
-    /// Spatie's permissions with `TenantRole`, and Spatie's media library with the tenants, whose
-    /// disk `public` is in the deployment's directory.
+    /// Spatie's permissions with `TenantRole`, Spatie's media library with the tenants, whose
+    /// disk `public` is in the deployment's directory, and Spatie's activity log in
+    /// `TenantActivity`, whose observers log each write of a `Post`.
     pub fn app(
         &self,
         configure: impl FnOnce(ApplicationBuilder) -> ApplicationBuilder,
@@ -179,9 +193,21 @@ impl Deployment {
                     redhaven_tenant_spatie_permission::TenantRole,
                 >());
                 providers.add(spatie_medialibrary::service_provider().without_migrations());
+                providers.add(
+                    spatie_activitylog::service_provider_with_model::<
+                        redhaven_tenant_spatie_activitylog::TenantActivity,
+                    >()
+                    .without_migrations(),
+                );
             })
             .with_services(|services| {
                 services.instance(media_library());
+            })
+            .with_events(|events, _| {
+                spatie_activitylog::observe_with_model::<
+                    Post,
+                    redhaven_tenant_spatie_activitylog::TenantActivity,
+                >(events);
             });
 
         configure(builder).create()
