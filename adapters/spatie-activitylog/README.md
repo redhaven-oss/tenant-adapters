@@ -94,7 +94,7 @@ What `spatie-laravel-activitylog` 0.2.6 and `redhaven-tenant` 1 don't expose, an
 
 | Hook that isn't exposed | What its lack costs |
 | --- | --- |
-| Spatie's migration is embedded in its provider, not a function. | The crate copies Spatie's table in `create_tables`. `tests/tenant_tables.rs` checks that it matches Spatie's migration and `add_tenant_columns`, and a later Spatie release that changes it fails it. |
+| Spatie's migration is a `db::Migrations` set, `migrations()`, and its step is private. A tenancy package's tenant migrations can't take the set or call the step. | The crate copies Spatie's table in `create_tables`. `tests/tenant_tables.rs` checks that it matches Spatie's migration and `add_tenant_columns`, and a later Spatie release that changes it fails it. |
 | `ModelActivityLog::query` reads `db::table` with no hook of the model, and `ActivityQuery`'s filters are Spatie's own. | In one database, Spatie's query reads every tenant's activities. The crate's `TenantActivityQuery` copies its filters. |
 | `ActivityDraft::values` is Spatie's own. | The crate's insert adds the tenant to the draft's extra columns, and calls Spatie's insert of `Activity`. |
 | The console command takes no tenant, and runs outside one. | It can't clean a tenant's activities. |

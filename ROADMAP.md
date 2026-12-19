@@ -1,6 +1,6 @@
 # Roadmap: the adapters
 
-This file records the gaps of each adapter. For each gap, it says what the adapter does, what stays the application's job, and why. A gap of an adapted package goes in the adapter's README too, under "Upstream limits".
+This file records the gaps of each adapter. For each gap, it says what the adapter does, what stays the application's job, and why. A gap of an adapted package goes in the adapter's README too, under "Upstream limits". `upstream/` holds a draft of each request to the package.
 
 An adapter makes one package tenant-aware through `redhaven-tenant`, and holds tenant rows as Sourcery does: a `tenant_id` column in each table of tenant rows, read from `redhaven_tenant::current()`, and each such table named with `tenant_table!`. It changes no code of the package. So each gap is a hook that the package or the tenancy package doesn't have yet.
 
@@ -30,7 +30,7 @@ An adapter makes one package tenant-aware through `redhaven-tenant`, and holds t
 | ML-4 | Spatie's console commands run in no tenant. | Stays: they fail with `Error::Outside`. |
 | ML-5 | `redhaven-tenant` names no directory of a tenant. | Stays: the adapter uses Tenantry's, `tenants/<id>`. |
 | ML-6 | A failed add keeps its file when Spatie can't read the row. | Open: in Spatie. |
-| AL-1 | Spatie's migration isn't a function. | Done: the adapter copies it, and a test checks the copy. |
+| AL-1 | Spatie's migration is a set, not a function. | Done: the adapter copies it, and a test checks the copy. |
 | AL-2 | Spatie's `ModelActivityLog::query` has no hook. | Stays: the application reads with `TenantActivityQuery`. |
 | AL-3 | Spatie's command `activitylog:clean` runs in no tenant. | Stays: it fails with `Error::Outside`. |
 | AL-4 | A buffer keeps no tenant with each activity. | Stays: a flush writes in the tenant of the flush. |
@@ -171,11 +171,11 @@ Open, in Spatie.
 - **What the adapter has now.** `tests/lifecycle.rs` models it: with a database for each tenant, an add during the delete can leave a file of the deleted tenant.
 - **Done when.** Spatie deletes the file of a failed add whatever its find returns, and the model's fault with a database for each tenant is gone.
 
-### AL-1: Spatie's migration isn't a function
+### AL-1: Spatie's migration is a set, not a function
 
 Done, until Spatie exposes its migration.
 
-- **Before.** Spatie's provider runs its migration of `activity_log`, which it embeds. A tenancy package's tenant migrations can't call it.
+- **Before.** Spatie's provider runs its migration of `activity_log`. `migrations()` gives it as a `db::Migrations` set, whose step is private. A tenancy package's tenant migrations, such as Tenantry's `TenantMigrations`, can't take the set or call the step.
 - **What the adapter has now.** `create_tables` creates the same table, then adds the tenant column. The application registers Spatie's provider with `without_migrations()`. `tests/tenant_tables.rs` checks that `create_tables` makes the table of Spatie's migration and `add_tenant_columns`.
 - **Stays.** A later Spatie release that changes its table fails the test, and needs a new function of the adapter.
 - **Done when.** Spatie gives its migration as a function, and `create_tables` calls it.
