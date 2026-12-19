@@ -6,12 +6,14 @@
 [workspace]
 resolver = "3"
 members = [
+  "adapters/spatie-activitylog",
   "adapters/spatie-medialibrary",
   "adapters/spatie-permission",
   "rules",
   "with-tenantry",
 ]
 default-members = [
+  "adapters/spatie-activitylog",
   "adapters/spatie-medialibrary",
   "adapters/spatie-permission",
   "rules",

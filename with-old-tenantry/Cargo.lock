@@ -3461,13 +3461,26 @@ version = "0.1.0"
 dependencies = [
  "laravel-rust",
  "redhaven-tenant",
+ "redhaven-tenant-spatie-activitylog",
  "redhaven-tenant-spatie-medialibrary",
  "redhaven-tenant-spatie-permission",
  "redhaven-tenantry",
  "serde",
+ "spatie-laravel-activitylog",
  "spatie-laravel-medialibrary",
  "spatie-laravel-permission",
  "tempfile",
+]
+
+[[package]]
+name = "redhaven-tenant-spatie-activitylog"
+version = "0.1.0"
+dependencies = [
+ "laravel-rust",
+ "redhaven-tenant",
+ "serde_json",
+ "spatie-laravel-activitylog",
+ "thiserror",
 ]
 
 [[package]]
@@ -4073,6 +4086,21 @@ dependencies = [
  "tracing",
  "url",
  "wait-timeout",
+]
+
+[[package]]
+name = "spatie-laravel-activitylog"
+version = "0.2.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "32c6d9ccbb5780bcb606a908170335a6405b1f6306cebd6cc27e69f8b83005ee"
+dependencies = [
+ "laravel-rust",
+ "regex",
+ "serde",
+ "serde_json",
+ "spatie-laravel-package-tools",
+ "thiserror",
+ "tokio",
 ]
 
 [[package]]
