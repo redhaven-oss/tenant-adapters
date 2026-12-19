@@ -11,6 +11,7 @@ An adapter makes one package tenant-aware through `redhaven-tenant`, and holds t
 | `redhaven-tenant-spatie-permission` | `spatie-laravel-permission` 0.1.7 | 0.1.0, in this repository. |
 | `redhaven-tenant-spatie-medialibrary` | `spatie-laravel-medialibrary` 0.1.13 | 0.1.0, in this repository. |
 | `redhaven-tenant-spatie-activitylog` | `spatie-laravel-activitylog` 0.2.6 | 0.1.0, in this repository. |
+| `redhaven-tenant-spatie-tags` | `spatie-laravel-tags` 0.1.6 | 0.1.0, in this repository. |
 
 ## The gaps
 
@@ -34,6 +35,12 @@ An adapter makes one package tenant-aware through `redhaven-tenant`, and holds t
 | AL-2 | Spatie's `ModelActivityLog::query` has no hook. | Done: `TenantActivityQuery` reads the tenant's own. |
 | AL-3 | Spatie's command `activitylog:clean` runs in no tenant. | Stays: it fails with `Error::Outside`. |
 | AL-4 | A buffer keeps no tenant with each activity. | Stays: a flush writes in the tenant of the flush. |
+| TG-1 | Spatie's `Taggable` has no hook of the tag model. | Done: `TenantTaggable` writes the tenant's own. |
+| TG-2 | `TagQuery`'s filters by IDs and by types have no hook. | Done: `TenantTagQuery` reads the tenant's own. |
+| TG-3 | `Tags::types` and `Tags::set_order` have no hook. | Done: `TenantTag::types` and `TenantTag::set_order`. |
+| TG-4 | Spatie orders a new tag after the table's last. | Done: the adapter orders it after the tenant's last. |
+| TG-5 | `TagModel::query` can't return an error. | Stays: a read where the tenant is unknown finds nothing. |
+| TG-6 | Spatie's listener of deletes has no hook. | Stays: it takes a deleted model's tags of each tenant. |
 | RT-1 | Work after its tenant's delete still runs. | Open: in `redhaven-tenant` and Tenantry. |
 
 ### SP-1: a read can't fail
@@ -111,9 +118,9 @@ Done.
 
 Open, in `redhaven-tenant` and Tenantry.
 
-- **Before.** In one database, `redhaven_tenantry::run` with a deleted tenant's ID still runs the work. So a late job writes a role, a media item, or an activity of the deleted tenant, and no delete removes it.
+- **Before.** In one database, `redhaven_tenantry::run` with a deleted tenant's ID still runs the work. So a late job writes a role, a media item, an activity, or a tag of the deleted tenant, and no delete removes it.
 - **Why the adapter can't stop it.** `redhaven-tenant` says which tenant the work is for, not whether it exists.
-- **What the adapter has now.** Each adapter's `tests/lifecycle.rs` models it: in one database, a create during the delete leaves a row, and the media library's add leaves its file too. `work_as_a_deleted_tenant_writes_its_rows_in_one_database_alone`, `work_as_a_deleted_tenant_writes_its_media_in_one_database_alone`, and `work_as_a_deleted_tenant_logs_its_activity_in_one_database_alone` in `with-tenantry/` check it. With a database for each tenant, the work fails, because the database's connection is gone.
+- **What the adapter has now.** Each adapter's `tests/lifecycle.rs` models it: in one database, a create during the delete leaves a row, and the media library's add leaves its file too. `work_as_a_deleted_tenant_writes_its_rows_in_one_database_alone`, `work_as_a_deleted_tenant_writes_its_media_in_one_database_alone`, `work_as_a_deleted_tenant_logs_its_activity_in_one_database_alone`, and `work_as_a_deleted_tenant_creates_its_tag_in_one_database_alone` in `with-tenantry/` check it. With a database for each tenant, the work fails, because the database's connection is gone.
 - **Done when.** Tenantry's `run` refuses a deleted tenant, or `redhaven-tenant` says that a tenant is gone, and the model's fault in one database is gone.
 
 ### ML-1: Spatie's migrations aren't functions
@@ -198,3 +205,53 @@ Stays.
 - **Before.** A logger with `buffer.enabled` keeps each draft until `flush`, which inserts each one.
 - **Why the adapter can't reach it.** The insert of `ActivityRecord` runs at the flush, and the draft holds no tenant.
 - **What the adapter has now.** A flush writes each activity in the tenant of the flush. `a_buffered_logger_writes_in_the_tenant_of_its_flush` in `tests/tenants.rs` pins it. Spatie's provider refuses a buffer with its observers, so only a logger that the application owns buffers.
+
+### TG-1: Spatie's `Taggable` reaches every tenant
+
+Done.
+
+- **Before.** `Taggable` reads a model's tags through the `TagModel`, but writes `taggables` through the table. Its attach checks the tags' keys against the table, not the model's query.
+- **Why the adapter can't reach Spatie's.** The writes and the check have no hook of the `TagModel`.
+- **What the adapter has now.** `TenantTaggable` has each call of `Taggable`. Its writes check that each tag is the tenant's, and its sync and detach touch the rows of the tenant's tags alone. `HasTenantTags` gives one for each model.
+- **Stays.** In one database, Spatie's `Taggable` takes a tag of another tenant: `spatie_s_taggable_attaches_a_tag_of_another_tenant` in `tests/tenants.rs` pins it. The application tags with `TenantTaggable`.
+
+### TG-2: `TagQuery`'s filters by IDs and by types read every tenant
+
+Done.
+
+- **Before.** `with_any_tags`, `with_all_tags`, `without_tags`, and `with_any_tag_types` read `taggables` with no hook. Its filters by names read through the `TagModel`.
+- **What the adapter has now.** `TenantTagQuery` has each filter of `TagQuery`. Its filters by IDs and by types read the assignments of the tenant's tags, and its filters by names call Spatie's.
+- **Stays.** In one database, Spatie's filters by IDs and by types read each tenant's assignments: `spatie_s_filters_by_ids_and_by_types_read_the_assignments_of_each_tenant` pins it.
+
+### TG-3: Spatie's types and order reach every tenant
+
+Done.
+
+- **Before.** `Tags::types` and `Tags::set_order` read and write the table, not the model's query.
+- **What the adapter has now.** `TenantTag::types` lists the tenant's types, and `TenantTag::set_order` orders the tenant's tags, with Spatie's errors.
+- **Stays.** In one database, Spatie's own reach each tenant: `spatie_s_types_and_order_reach_the_tags_of_each_tenant` pins them, and `Finding::SpatieTypes` is in `OPEN` of the oracle.
+
+### TG-4: a new tag's order counts every tenant
+
+Done.
+
+- **Before.** Spatie's hook of a create gives a tag with no order the table's highest order, plus one.
+- **What the adapter has now.** The adapter's hook gives it the tenant's highest, plus one, before Spatie's hook runs. `each_tenant_s_tags_have_an_order_of_their_own` checks it.
+
+### TG-5: a read can't fail
+
+Stays.
+
+- **Before.** Spatie alone reads each tag of the table.
+- **Why the adapter can't return an error.** `TagModel::query` returns a `Builder<Self>`, not a `Result`.
+- **What the adapter has now.** Where the tenant is unknown, the query matches no row. So it fails closed, and each write and each call of the adapter returns its `Error`.
+- **Stays.** The query reads the tenant when it is built. The README's Limits say so.
+
+### TG-6: Spatie's listener takes every tenant's tags
+
+Stays.
+
+- **Before.** `listen` takes each tag of a deleted model, from `taggables`.
+- **Why the adapter can't reach it.** The listener writes the table with no hook.
+- **What the adapter has now.** A model of one tenant has the tags of its tenant alone, so the listener takes no other tenant's. `spatie_s_listener_takes_each_tag_from_a_deleted_model` checks it.
+- **Stays.** A model that several tenants tag, such as a central model, loses its tags of each tenant. The application takes them in each tenant with `TenantTaggable::detach_all`.

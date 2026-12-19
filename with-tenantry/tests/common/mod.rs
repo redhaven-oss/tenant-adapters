@@ -31,11 +31,16 @@ pub struct Account {
     pub remember_token: Option<RememberToken>,
 }
 
-/// A post, whose creates, updates, and deletes Spatie's observers log in `TenantActivity`.
+/// A post, whose creates, updates, and deletes Spatie's observers log in `TenantActivity`, and
+/// whose tags are `TenantTag`.
 #[model(table = "posts", morph = "post")]
 pub struct Post {
     pub id: i64,
     pub title: String,
+}
+
+impl spatie_tags::HasTags for Post {
+    type Tag = redhaven_tenant_spatie_tags::TenantTag;
 }
 
 impl spatie_activitylog::ActivityModel for Post {
@@ -158,7 +163,8 @@ impl Deployment {
     /// each Spatie package that an adapter adapts, as an application with several of them does:
     /// Spatie's permissions with `TenantRole`, Spatie's media library with the tenants, whose
     /// disk `public` is in the deployment's directory, and Spatie's activity log in
-    /// `TenantActivity`, whose observers log each write of a `Post`.
+    /// `TenantActivity`, whose observers log each write of a `Post`, and Spatie's tags in
+    /// `TenantTag`, whose listener takes each tag from a deleted `Post`.
     pub fn app(
         &self,
         configure: impl FnOnce(ApplicationBuilder) -> ApplicationBuilder,
@@ -199,6 +205,7 @@ impl Deployment {
                     >()
                     .without_migrations(),
                 );
+                providers.add(spatie_tags::service_provider());
             })
             .with_services(|services| {
                 services.instance(media_library());
@@ -208,6 +215,7 @@ impl Deployment {
                     Post,
                     redhaven_tenant_spatie_activitylog::TenantActivity,
                 >(events);
+                spatie_tags::listen::<Post>(events);
             });
 
         configure(builder).create()

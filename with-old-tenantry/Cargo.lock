@@ -3464,11 +3464,13 @@ dependencies = [
  "redhaven-tenant-spatie-activitylog",
  "redhaven-tenant-spatie-medialibrary",
  "redhaven-tenant-spatie-permission",
+ "redhaven-tenant-spatie-tags",
  "redhaven-tenantry",
  "serde",
  "spatie-laravel-activitylog",
  "spatie-laravel-medialibrary",
  "spatie-laravel-permission",
+ "spatie-laravel-tags",
  "tempfile",
 ]
 
@@ -3501,6 +3503,17 @@ dependencies = [
  "laravel-rust",
  "redhaven-tenant",
  "spatie-laravel-permission",
+ "thiserror",
+]
+
+[[package]]
+name = "redhaven-tenant-spatie-tags"
+version = "0.1.0"
+dependencies = [
+ "laravel-rust",
+ "redhaven-tenant",
+ "serde_json",
+ "spatie-laravel-tags",
  "thiserror",
 ]
 
@@ -4041,6 +4054,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
+name = "slug"
+version = "0.1.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "882a80f72ee45de3cc9a5afeb2da0331d58df69e4e7d8eeb5d3c7784ae67e724"
+dependencies = [
+ "deunicode",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "smallvec"
 version = "1.16.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4149,6 +4172,34 @@ checksum = "f49a6a5fc4e3be2a0a0e98d1d7ec41a32fce983e4f8d3b4fa8a9751b8a75771f"
 dependencies = [
  "laravel-rust",
  "serde",
+ "spatie-laravel-package-tools",
+ "thiserror",
+]
+
+[[package]]
+name = "spatie-laravel-tags"
+version = "0.1.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "51b57adf5a0ae487b7fdc874fd7cd4771553b4ff3952fa4af7ea47d9fc01d129"
+dependencies = [
+ "laravel-rust",
+ "serde",
+ "serde_json",
+ "slug",
+ "spatie-laravel-package-tools",
+ "spatie-laravel-translatable",
+ "thiserror",
+]
+
+[[package]]
+name = "spatie-laravel-translatable"
+version = "0.1.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a4ccd3715890d2e4051cca7fc038f263b60965cd8ea8bb075baedbfe71b6aa58"
+dependencies = [
+ "laravel-rust",
+ "serde",
+ "serde_json",
  "spatie-laravel-package-tools",
  "thiserror",
 ]
