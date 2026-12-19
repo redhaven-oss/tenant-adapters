@@ -10,7 +10,7 @@ Each adapter is a crate of its own, with its own version, published to crates.io
 | [`redhaven-tenant-spatie-medialibrary`](adapters/spatie-medialibrary/README.md) | `spatie-laravel-medialibrary` | `adapters/spatie-medialibrary/` |
 | [`redhaven-tenant-spatie-permission`](adapters/spatie-permission/README.md) | `spatie-laravel-permission` | `adapters/spatie-permission/` |
 
-Each adapter's README says how a tenant maps onto the package's tables, its limits, and what the package doesn't expose yet. [`ROADMAP.md`](ROADMAP.md) lists the gaps. [`CONTRIBUTING.md`](CONTRIBUTING.md) says how to work here, and [`AGENTS.md`](AGENTS.md) lists the checks.
+Each adapter's README says how a tenant maps onto the package's tables, its limits, and what the crate does where the package has no hook. [`ROADMAP.md`](ROADMAP.md) lists the gaps. [`CONTRIBUTING.md`](CONTRIBUTING.md) says how to work here, and [`AGENTS.md`](AGENTS.md) lists the checks.
 
 ## License
 

@@ -2,9 +2,9 @@
 //! declares with `tenant_table!`, with its column, and an index that starts with the tenant. A
 //! tenancy package deletes the rows of the tenant tables alone.
 //!
-//! The crate copies Spatie's table, because Spatie's migration isn't a function. So the test also
-//! checks that `create_tables` makes the table that Spatie's migration and `add_tenant_columns`
-//! make.
+//! The crate copies Spatie's table, because Spatie's migration is a set of the framework's, not a
+//! function. So the test also checks that `create_tables` makes the table that Spatie's migration
+//! and `add_tenant_columns` make.
 //!
 //! The tables are the same on each database, so the test reads them on SQLite, whose catalog is
 //! the simplest to read.

@@ -4,7 +4,9 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use redhaven_tenant_spatie_permission::{TenantRegistrar, TenantRole};
+use redhaven_tenant_spatie_permission::{
+    TenantPermission, TenantRegistrar, TenantRole, delete_model_assignments,
+};
 use redhaven_tenantry::{central, run, tenants};
 use spatie_permission::{Identifier, Subject};
 
@@ -30,6 +32,11 @@ pub enum Op {
     Check(i64),
     /// Spatie's catalog of permission names.
     Catalog,
+    /// The crate's `TenantPermission::names`: the scope's permission names.
+    Names,
+    /// The crate's `delete_model_assignments` of the account: its roles and its direct permissions
+    /// in the scope.
+    Unassign(i64),
     /// The key of a role of another scope, assigned to the account.
     AssignRoleOfAnother(i64, i64),
     /// The key of a permission of another scope, given to the account.
@@ -84,7 +91,7 @@ pub fn generate(rng: &mut Rng, facts: &Facts) -> Step {
     let role = *rng.pick(&ROLES);
     let permission = *rng.pick(&PERMISSIONS);
     let account = *rng.pick(&ACCOUNTS);
-    let weights = [10, 10, 10, 10, 6, 4, 3, 3, 2, 20, 2, 4, 4, 4, 4, 1];
+    let weights = [10, 10, 10, 10, 6, 4, 3, 3, 2, 20, 2, 4, 4, 4, 4, 3, 2, 1];
     let mut op = match rng.weighted(&weights) {
         0 => Op::CreateRole(role),
         1 => Op::CreatePermission(permission),
@@ -112,6 +119,8 @@ pub fn generate(rng: &mut Rng, facts: &Facts) -> Step {
             let others: Vec<&str> = SCOPES.into_iter().filter(|other| *other != scope).collect();
             Op::RoleModelOfAnother(rng.pick(&others), role)
         }
+        15 => Op::Names,
+        16 => Op::Unassign(account),
         _ => Op::DeleteTenant,
     };
     let scope = match op {
@@ -239,6 +248,12 @@ async fn act(op: Op) -> laravel::Result<Seen> {
         Op::Catalog => {
             let names = registrar.cached_permission_names("web").await?;
             return Ok(Seen::Names(names));
+        }
+        Op::Names => {
+            return Ok(Seen::Names(TenantPermission::names("web").await?));
+        }
+        Op::Unassign(id) => {
+            delete_model_assignments("account", &id.to_string()).await?;
         }
         Op::AssignRoleOfAnother(id, key) => {
             let role = Identifier::Role {

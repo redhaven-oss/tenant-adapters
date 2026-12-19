@@ -7,7 +7,9 @@ mod common;
 use common::*;
 use laravel::db;
 use redhaven_tenant::{Current, Tenancy};
-use redhaven_tenant_spatie_permission::{Error, TenantRole, TenantTeamRole};
+use redhaven_tenant_spatie_permission::{
+    Error, HasTenantRoles, TenantPermission, TenantRole, TenantTeamRole, delete_model_assignments,
+};
 use spatie_permission::{GrantModel, PermissionAttached, PermissionModel, RoleModel};
 
 redhaven_tenant::tenancy!(Tenancy::new("tenant-adapters-tests"));
@@ -418,8 +420,8 @@ async fn a_change_to_a_team_s_role_names_its_team() -> laravel::Result<()> {
 }
 
 /// Spatie keeps one catalog of permission names for every tenant, under one cache key. The
-/// catalog that one tenant reads first is the one the others read. It is in the README's Upstream
-/// limits. This test fails once Spatie keeps a catalog for each tenant: then remove the limit.
+/// catalog that one tenant reads first is the one the others read. The README's Limits say so, and
+/// name `TenantPermission::names`, which reads each tenant's own.
 #[laravel::test(app = common::create)]
 async fn spatie_s_catalog_of_permission_names_is_one_for_every_tenant() -> laravel::Result<()> {
     grant_in(tenant("acme"), "admin").await?;
@@ -444,5 +446,381 @@ async fn spatie_s_catalog_of_permission_names_is_one_for_every_tenant() -> larav
     }
 
     assert_eq!(seen, [["edit articles"], ["edit articles"]]);
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn each_tenant_reads_the_names_of_its_own_permissions() -> laravel::Result<()> {
+    grant_in(tenant("acme"), "admin").await?;
+    for (scope, name, guard) in [
+        (tenant("acme"), "use the api", "api"),
+        (tenant("globex"), "ship orders", "web"),
+        (Current::Central, "manage tenants", "web"),
+    ] {
+        redhaven_tenant::enter(scope, async {
+            registrar::<TenantRole>()
+                .await?
+                .create_permission(name, guard)
+                .await
+        })
+        .await?;
+    }
+    grant_in(tenant("acme"), "editor").await?;
+    redhaven_tenant::enter(tenant("acme"), async {
+        registrar::<TenantRole>()
+            .await?
+            .create_permission("delete articles", "web")
+            .await
+    })
+    .await?;
+
+    let names =
+        async |scope, guard| redhaven_tenant::enter(scope, TenantPermission::names(guard)).await;
+    assert_eq!(
+        names(tenant("acme"), "web").await?,
+        ["delete articles", "edit articles"]
+    );
+    assert_eq!(names(tenant("acme"), "api").await?, ["use the api"]);
+    assert_eq!(names(tenant("globex"), "web").await?, ["ship orders"]);
+    assert_eq!(names(Current::Central, "web").await?, ["manage tenants"]);
+    assert_eq!(names(tenant("initech"), "web").await?, Vec::<String>::new());
+    let outside = names(Current::Outside, "web").await.unwrap_err();
+    assert!(matches!(adapter(&outside), Error::Outside), "{outside}");
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn the_account_s_helpers_read_and_write_the_roles_of_the_work_s_tenant() -> laravel::Result<()>
+{
+    let account = new_account("ada@example.com").await?;
+    redhaven_tenant::enter(tenant("acme"), async {
+        let registrar = registrar::<TenantRole>().await?;
+        for name in ["edit articles", "publish articles", "delete articles"] {
+            registrar.create_permission(name, "web").await?;
+        }
+        let editor = registrar.create_role("editor", "web", None).await?;
+        registrar.create_role("writer", "web", None).await?;
+        editor.give_permission_to("edit articles").await?;
+
+        account.assign_role("editor").await?;
+        account.give_permission_to("publish articles").await?;
+        Ok::<_, laravel::Error>(())
+    })
+    .await?;
+    redhaven_tenant::enter(tenant("globex"), async {
+        let registrar = registrar::<TenantRole>().await?;
+        registrar.create_permission("edit articles", "web").await?;
+        registrar.create_role("editor", "web", None).await
+    })
+    .await?;
+
+    let in_acme = redhaven_tenant::enter(tenant("acme"), async {
+        let all: Vec<String> = account
+            .get_all_permissions()
+            .await?
+            .into_iter()
+            .map(|permission| permission.name)
+            .collect();
+        Ok::<_, laravel::Error>((
+            account.has_role("editor").await?,
+            account.has_any_role(["writer", "editor"]).await?,
+            account.has_all_roles(["writer", "editor"]).await?,
+            account.get_role_names().await?,
+            account.has_permission_to("edit articles").await?,
+            account.check_permission_to("delete articles").await?,
+            account
+                .has_any_permission(["delete articles", "publish articles"])
+                .await?,
+            account
+                .has_all_permissions(["edit articles", "publish articles"])
+                .await?,
+            account.has_direct_permission("edit articles").await?,
+            account.get_permission_names().await?,
+            all,
+        ))
+    })
+    .await?;
+    assert_eq!(
+        in_acme,
+        (
+            true,
+            true,
+            false,
+            vec!["editor".to_owned()],
+            true,
+            false,
+            true,
+            true,
+            false,
+            vec!["publish articles".to_owned()],
+            vec!["edit articles".to_owned(), "publish articles".to_owned()],
+        )
+    );
+
+    let in_globex = redhaven_tenant::enter(tenant("globex"), async {
+        Ok::<_, laravel::Error>((
+            account.has_role("editor").await?,
+            account.check_permission_to("edit articles").await?,
+            account.get_role_names().await?,
+            account.get_permission_names().await?,
+        ))
+    })
+    .await?;
+    assert_eq!(in_globex, (false, false, Vec::new(), Vec::new()));
+
+    let changed = redhaven_tenant::enter(tenant("acme"), async {
+        account.sync_roles(["writer"]).await?;
+        account
+            .sync_permissions(["edit articles", "delete articles"])
+            .await?;
+        account.revoke_permission_to("edit articles").await?;
+        let roles = account.get_role_names().await?;
+        account.remove_role("writer").await?;
+        Ok::<_, laravel::Error>((
+            roles,
+            account.get_role_names().await?,
+            account.get_permission_names().await?,
+        ))
+    })
+    .await?;
+    assert_eq!(
+        changed,
+        (
+            vec!["writer".to_owned()],
+            Vec::new(),
+            vec!["delete articles".to_owned()]
+        )
+    );
+    Ok(())
+}
+
+/// The names of the permissions of the role `name` in the tenant `id`.
+async fn permissions_of<R: RoleModel>(id: &str, name: &str) -> laravel::Result<Vec<String>> {
+    redhaven_tenant::enter(tenant(id), async {
+        let registrar = registrar::<R>().await?;
+        let role = registrar.find_role(name, "web", None).await?;
+        let mut names: Vec<String> = registrar
+            .role(&role)
+            .await?
+            .permissions()
+            .await?
+            .into_iter()
+            .map(|permission| permission.grant_name().to_owned())
+            .collect();
+        names.sort();
+        Ok(names)
+    })
+    .await
+}
+
+/// Creates the permissions `edit`, `publish`, and `delete`, and the role `editor`, in the tenants
+/// `acme` and `globex`.
+async fn three_permissions_and_an_editor<R: RoleModel>() -> laravel::Result<()> {
+    for id in ["acme", "globex"] {
+        redhaven_tenant::enter(tenant(id), async {
+            let registrar = registrar::<R>().await?;
+            for name in ["edit", "publish", "delete"] {
+                registrar.create_permission(name, "web").await?;
+            }
+            registrar.create_role("editor", "web", None).await?;
+            Ok::<_, laravel::Error>(())
+        })
+        .await?;
+    }
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn the_helpers_of_a_role_change_its_permissions_in_its_tenant() -> laravel::Result<()> {
+    three_permissions_and_an_editor::<TenantRole>().await?;
+    let editor = async || {
+        let registrar = registrar::<TenantRole>().await?;
+        registrar.find_role("editor", "web", None).await
+    };
+
+    redhaven_tenant::enter(tenant("acme"), async {
+        editor().await?.give_permission_to("edit").await
+    })
+    .await?;
+    assert_eq!(
+        permissions_of::<TenantRole>("acme", "editor").await?,
+        ["edit"]
+    );
+    redhaven_tenant::enter(tenant("acme"), async {
+        editor()
+            .await?
+            .give_permissions_to(["publish", "delete"])
+            .await
+    })
+    .await?;
+    assert_eq!(
+        permissions_of::<TenantRole>("acme", "editor").await?,
+        ["delete", "edit", "publish"]
+    );
+    redhaven_tenant::enter(tenant("acme"), async {
+        editor().await?.revoke_permission_to("publish").await
+    })
+    .await?;
+    assert_eq!(
+        permissions_of::<TenantRole>("acme", "editor").await?,
+        ["delete", "edit"]
+    );
+    redhaven_tenant::enter(tenant("acme"), async {
+        let publish = TenantPermission::names("web").await?;
+        assert_eq!(publish, ["delete", "edit", "publish"]);
+        let permissions = registrar::<TenantRole>()
+            .await?
+            .find_permission("publish", "web")
+            .await?;
+        editor().await?.sync_permissions(&[permissions]).await
+    })
+    .await?;
+
+    assert_eq!(
+        permissions_of::<TenantRole>("acme", "editor").await?,
+        ["publish"]
+    );
+    assert_eq!(
+        permissions_of::<TenantRole>("globex", "editor").await?,
+        Vec::<String>::new()
+    );
+    Ok(())
+}
+
+#[laravel::test(app = common::create_with_teams)]
+async fn the_helpers_of_a_team_s_role_change_its_permissions_in_its_tenant() -> laravel::Result<()>
+{
+    three_permissions_and_an_editor::<TenantTeamRole>().await?;
+    let editor = async || {
+        let registrar = registrar::<TenantTeamRole>().await?;
+        registrar.find_role("editor", "web", None).await
+    };
+
+    redhaven_tenant::enter(tenant("acme"), async {
+        editor().await?.give_permission_to("edit").await
+    })
+    .await?;
+    assert_eq!(
+        permissions_of::<TenantTeamRole>("acme", "editor").await?,
+        ["edit"]
+    );
+    redhaven_tenant::enter(tenant("acme"), async {
+        editor()
+            .await?
+            .give_permissions_to(["publish", "delete"])
+            .await
+    })
+    .await?;
+    assert_eq!(
+        permissions_of::<TenantTeamRole>("acme", "editor").await?,
+        ["delete", "edit", "publish"]
+    );
+    redhaven_tenant::enter(tenant("acme"), async {
+        editor().await?.revoke_permission_to("publish").await
+    })
+    .await?;
+    assert_eq!(
+        permissions_of::<TenantTeamRole>("acme", "editor").await?,
+        ["delete", "edit"]
+    );
+    redhaven_tenant::enter(tenant("acme"), async {
+        let permissions = registrar::<TenantTeamRole>()
+            .await?
+            .find_permission("publish", "web")
+            .await?;
+        editor().await?.sync_permissions(&[permissions]).await
+    })
+    .await?;
+
+    assert_eq!(
+        permissions_of::<TenantTeamRole>("acme", "editor").await?,
+        ["publish"]
+    );
+    assert_eq!(
+        permissions_of::<TenantTeamRole>("globex", "editor").await?,
+        Vec::<String>::new()
+    );
+    Ok(())
+}
+
+/// Gives the account `1` the role `admin` and the direct permission `edit articles` in each
+/// tenant, and in central.
+async fn the_account_in_each_tenant() -> laravel::Result<()> {
+    for scope in [tenant("acme"), tenant("globex"), Current::Central] {
+        grant_in(scope.clone(), "admin").await?;
+        redhaven_tenant::enter(scope, async {
+            registrar::<TenantRole>()
+                .await?
+                .user(account(1))?
+                .give_permission_to("edit articles")
+                .await
+        })
+        .await?;
+    }
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn deleting_a_model_s_assignments_keeps_those_of_the_other_tenants() -> laravel::Result<()> {
+    the_account_in_each_tenant().await?;
+
+    redhaven_tenant::enter(tenant("acme"), delete_model_assignments("account", "1")).await?;
+
+    assert_eq!(seen_in(tenant("acme")).await?, none());
+    let admin = (vec!["admin".to_owned()], true);
+    assert_eq!(seen_in(tenant("globex")).await?, admin);
+    assert_eq!(seen_in(Current::Central).await?, admin);
+    assert_eq!(count("model_has_roles").await?, 2);
+    assert_eq!(count("model_has_permissions").await?, 2);
+
+    redhaven_tenant::enter(Current::Central, delete_model_assignments("account", "1")).await?;
+    assert_eq!(seen_in(tenant("globex")).await?, admin);
+    assert_eq!(count("model_has_roles").await?, 1);
+    assert_eq!(count("model_has_permissions").await?, 1);
+
+    redhaven_tenant::enter(tenant("globex"), delete_model_assignments("account", "2")).await?;
+    assert_eq!(count("model_has_roles").await?, 1);
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn outside_every_scope_the_delete_of_a_model_s_assignments_is_refused() -> laravel::Result<()>
+{
+    the_account_in_each_tenant().await?;
+
+    let outside =
+        redhaven_tenant::enter(Current::Outside, delete_model_assignments("account", "1"))
+            .await
+            .unwrap_err();
+    let not_a_key =
+        redhaven_tenant::enter(tenant("acme"), delete_model_assignments("account", "ada"))
+            .await
+            .unwrap_err();
+
+    assert!(matches!(adapter(&outside), Error::Outside), "{outside}");
+    assert!(not_a_key.downcast_ref::<Error>().is_none(), "{not_a_key}");
+    assert_eq!(count("model_has_roles").await?, 3);
+    assert_eq!(count("model_has_permissions").await?, 3);
+    Ok(())
+}
+
+/// Spatie's own `delete_model_assignments` deletes the model's rows in each tenant of the
+/// database. The README's Limits say so, and name the crate's `delete_model_assignments`.
+#[laravel::test(app = common::create)]
+async fn spatie_s_delete_of_a_model_s_assignments_deletes_them_in_each_tenant()
+-> laravel::Result<()> {
+    the_account_in_each_tenant().await?;
+
+    redhaven_tenant::enter(tenant("acme"), async {
+        registrar::<TenantRole>()
+            .await?
+            .delete_model_assignments("account", "1")
+            .await
+    })
+    .await?;
+
+    assert_eq!(seen_in(tenant("globex")).await?, none());
+    assert_eq!(count("model_has_roles").await?, 0);
+    assert_eq!(count("model_has_permissions").await?, 0);
     Ok(())
 }

@@ -89,13 +89,13 @@ const ADAPTERS: &[Adapter] = &[
     Adapter {
         folder: "spatie-permission",
         adapts: "spatie-laravel-permission",
-        layers: &["error", "tenant", "models", "schema"],
+        layers: &["error", "tenant", "models", "helpers", "schema"],
         surfaces: &[
             (
                 "spatie_permission",
-                &["models", "schema"],
-                "Only `src/models.rs` and `src/schema.rs` reach Spatie's crate: its traits and its \
-             migration. Give the other modules plain values.",
+                &["models", "helpers", "schema"],
+                "Only `src/models.rs`, `src/helpers.rs`, and `src/schema.rs` reach Spatie's crate: \
+             its traits, its registrar, and its migration. Give the other modules plain values.",
             ),
             (
                 "laravel::db",

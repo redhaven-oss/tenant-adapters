@@ -103,9 +103,9 @@ Each error comes back as the source of Spatie's `Error::Framework`. A media item
 
 ## Upstream limits
 
-What `spatie-laravel-medialibrary` 0.1.13 and `redhaven-tenant` 1 don't expose, and what that costs.
+What `spatie-laravel-medialibrary` 0.1.13 and `redhaven-tenant` 1 don't expose, and what the crate does in its place. The crate needs no change of Spatie's.
 
-| Hook that isn't exposed | What its lack costs |
+| What isn't exposed | What the crate does, and what it costs |
 | --- | --- |
 | Spatie's migrations are embedded in its provider, not functions. | The crate copies Spatie's tables in `create_tables`. `tests/tenant_tables.rs` checks that they match Spatie's migrations and `add_tenant_columns`, and a later Spatie release that changes them fails it. |
 | `ModelRef`'s stored key and `keys_by_kind` are Spatie's own. | The crate writes the owner's key as JSON, as Spatie does. A later Spatie release that changes the form breaks the reads of an owner's media. |
@@ -116,8 +116,6 @@ What `spatie-laravel-medialibrary` 0.1.13 and `redhaven-tenant` 1 don't expose, 
 | After a failed add, Spatie deletes the file only when its `find` says the row is gone. | When the find fails, as on a dropped database, the file stays. |
 | `redhaven-tenant` names no directory of a tenant. | The crate uses Tenantry's, `tenants/` and the ID. |
 | `redhaven-tenant` doesn't say that a tenant was deleted. | Late work writes media of a deleted tenant, as in Limits. |
-
-Each row of Spatie's is a hook to ask Spatie for, in an issue or a pull request on [spatie/laravel-medialibrary-rust](https://github.com/spatie/laravel-medialibrary-rust).
 
 ## License
 
