@@ -5,8 +5,18 @@
 # with its own lock file, and is never published either. `scripts/check` runs its tests.
 [workspace]
 resolver = "3"
-members = ["adapters/spatie-permission", "rules", "with-tenantry"]
-default-members = ["adapters/spatie-permission", "rules", "with-tenantry"]
+members = [
+  "adapters/spatie-medialibrary",
+  "adapters/spatie-permission",
+  "rules",
+  "with-tenantry",
+]
+default-members = [
+  "adapters/spatie-medialibrary",
+  "adapters/spatie-permission",
+  "rules",
+  "with-tenantry",
+]
 exclude = ["with-old-tenantry"]
 
 # No `version`: each adapter has its own, and its own release tag, such as

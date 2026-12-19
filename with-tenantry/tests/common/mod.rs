@@ -4,12 +4,16 @@ use std::collections::BTreeSet;
 
 use laravel::auth::{Authenticatable, RememberToken};
 use laravel::config::database::ConnectionConfig;
+use laravel::config::filesystems::LocalDisk;
+use laravel::container::Inject;
 use laravel::db::{self, Connection, Driver};
 use laravel::foundation::ApplicationBuilder;
 use laravel::hash::PasswordHash;
 use laravel::model::model;
+use laravel::queue::{IntoMiddleware, Queueable, job};
 use laravel::testing::prelude::*;
-use redhaven_tenantry::TenantId;
+use redhaven_tenantry::{TenantId, in_tenant};
+use spatie_medialibrary::{Conversion, MediaLibrary};
 
 laravel::db::migrations!(pub fn app_migrations = "tests/migrations/app");
 redhaven_tenantry::tenant_migrations!(pub fn tenant_migrations = "tests/migrations/tenant");
@@ -25,6 +29,44 @@ pub struct Account {
     pub password: PasswordHash,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
+}
+
+/// Spatie's media library with the tenants, as the adapter's README sets it up. Its conversions
+/// run in [`Convert`], which carries the tenant. A photo has the conversion `thumb`.
+pub fn media_library() -> MediaLibrary {
+    let mut library = MediaLibrary::new();
+    redhaven_tenant_spatie_medialibrary::tenant_library(&mut library);
+    library
+        .conversion_job(|media_id, conversion| Convert {
+            media_id,
+            conversion,
+            tenant_id: redhaven_tenantry::id().ok(),
+        })
+        .register_conversion("photo", Conversion::new("thumb").width(8).non_optimized());
+    library
+}
+
+/// The application's job of a conversion of Spatie's: Spatie's `MediaJob`, with the tenant of the
+/// work that dispatched it.
+#[derive(Queueable)]
+pub struct Convert {
+    pub media_id: i64,
+    pub conversion: Conversion,
+    pub tenant_id: Option<TenantId>,
+}
+
+#[job]
+impl Convert {
+    fn middleware(&self) -> impl IntoMiddleware {
+        self.tenant_id.clone().map(in_tenant)
+    }
+
+    async fn handle(self, library: Inject<MediaLibrary>) -> laravel::Result<()> {
+        library
+            .perform_conversion(self.media_id, &self.conversion)
+            .await?;
+        Ok(())
+    }
 }
 
 pub fn tenant_id(text: &str) -> TenantId {
@@ -84,6 +126,11 @@ impl Deployment {
         )
     }
 
+    /// The root of the disk `public`.
+    pub fn disk(&self) -> std::path::PathBuf {
+        std::path::Path::new(&self.directory()).join("disk")
+    }
+
     /// The URL of the database `database`.
     pub fn url(&self, database: &str) -> String {
         let Some(url) = &self.server else {
@@ -94,8 +141,10 @@ impl Deployment {
         format!("{}{database}", &url[..=url.rfind('/').unwrap()])
     }
 
-    /// The application, with Tenantry in the deployment's mode, and Spatie's provider with
-    /// `TenantRole`, as `configure` gives it.
+    /// The application, with Tenantry in the deployment's mode, as `configure` gives it. It has
+    /// each Spatie package that an adapter adapts, as an application with several of them does:
+    /// Spatie's permissions with `TenantRole`, and Spatie's media library with the tenants, whose
+    /// disk `public` is in the deployment's directory.
     pub fn app(
         &self,
         configure: impl FnOnce(ApplicationBuilder) -> ApplicationBuilder,
@@ -107,6 +156,7 @@ impl Deployment {
             Mode::DatabaseForEachTenant => provider.tenant_database(tenant_migrations()),
         };
         let central = self.url(&self.central());
+        let disk = self.disk();
         let builder = Application::configure()
             .for_testing(env!("CARGO_MANIFEST_DIR"))
             .with_env("APP_ENV", "production")
@@ -118,6 +168,9 @@ impl Deployment {
                 config
                     .database
                     .add_connection("app", ConnectionConfig::new(central.clone()));
+                config
+                    .filesystems
+                    .add_disk("public", LocalDisk::new(disk.clone()).public());
             })
             .with_providers(|providers| {
                 providers.add(provider);
@@ -125,6 +178,10 @@ impl Deployment {
                     Account,
                     redhaven_tenant_spatie_permission::TenantRole,
                 >());
+                providers.add(spatie_medialibrary::service_provider().without_migrations());
+            })
+            .with_services(|services| {
+                services.instance(media_library());
             });
 
         configure(builder).create()
@@ -141,11 +198,11 @@ impl Deployment {
             .await;
     }
 
-    /// Removes the databases that an earlier run of the test left.
+    /// Removes the databases and the files that an earlier run of the test left.
     async fn reset(&self) -> laravel::Result<()> {
+        let _ = std::fs::remove_dir_all(self.directory());
+        std::fs::create_dir_all(self.directory())?;
         let Some(server) = self.server() else {
-            let _ = std::fs::remove_dir_all(self.directory());
-            std::fs::create_dir_all(self.directory())?;
             return Ok(());
         };
         let left = self.databases(&server).await?;
