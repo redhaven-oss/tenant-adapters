@@ -72,15 +72,18 @@ async fn without_a_tenancy_package_a_tenant_s_id_still_has_1_to_63_characters()
     Ok(())
 }
 
-/// A media item as text: the parts that two runs of the same work share. Its path names its UUID,
-/// which is new in each run.
-fn seen(media: &Media) -> String {
+/// A media item as text: the parts that two runs of the same work share. Its key counts from
+/// `first`, the key of the run's first item, because a sequence of PostgreSQL keeps its value
+/// after the test's transaction. Its path names its key and its UUID, which is new in each run.
+fn seen(media: &Media, first: i64) -> String {
+    let key = media.id - first + 1;
     let path = media
         .original_path
-        .replace(&media.uuid.to_string(), "<uuid>");
+        .replace(&media.uuid.to_string(), "<uuid>")
+        .replacen(&media.id.to_string(), &key.to_string(), 1);
     format!(
-        "{} {} {} {} {} {path}",
-        media.id, media.owner.kind, media.collection_name, media.file_name, media.order_column
+        "{key} {} {} {} {} {path}",
+        media.owner.kind, media.collection_name, media.file_name, media.order_column
     )
 }
 
@@ -92,6 +95,7 @@ async fn script() -> spatie_medialibrary::Result<Vec<String>> {
     let first = add(1, "first.txt").await?;
     let second = add(1, "second.txt").await?;
     let other = add(2, "other.txt").await?;
+    let seen = |media: &Media| seen(media, first.id);
     for media in [&first, &second, &other] {
         note(seen(media));
         note(format!("{:?}", exists(&media.original_path).await?));
@@ -117,7 +121,11 @@ async fn script() -> spatie_medialibrary::Result<Vec<String>> {
     library.delete_media(first.id).await?;
     note(format!(
         "{:?}",
-        library.find(first.id).await.err().map(|e| e.to_string())
+        library
+            .find(first.id)
+            .await
+            .err()
+            .map(|e| e.to_string().replace(&first.id.to_string(), "1"))
     ));
     note(format!("{:?}", exists(&first.original_path).await?));
     note(format!("{:?}", library.has_media(&article(1), "*").await?));
@@ -172,7 +180,7 @@ async fn without_a_tenancy_package_the_crate_does_the_work_of_spatie_alone() -> 
     let in_central = Box::pin(redhaven_tenant::enter(Current::Central, script())).await?;
 
     assert_eq!(outside, expected());
-    assert_eq!(in_central, expected_after(3));
+    assert_eq!(in_central, expected());
     Ok(())
 }
 
@@ -185,12 +193,7 @@ async fn the_tenant_columns_on_spatie_s_tables_do_the_work_of_spatie_alone() -> 
 
 /// What the script sees with Spatie alone.
 fn expected() -> Vec<String> {
-    expected_after(0)
-}
-
-/// What the script sees with Spatie alone, when the table's last key was `last`.
-fn expected_after(last: i64) -> Vec<String> {
-    let [first, second, other] = [last + 1, last + 2, last + 3];
+    let [first, second, other] = [1, 2, 3];
     let item = |id: i64, name: &str, order: i64| {
         format!("{id} article photos {name} {order} {id}/<uuid>/{name}")
     };
