@@ -12,6 +12,7 @@ An adapter makes one package tenant-aware through `redhaven-tenant`, and holds t
 | `redhaven-tenant-spatie-medialibrary` | `spatie-laravel-medialibrary` 0.1.13 | 0.1.0, in this repository. |
 | `redhaven-tenant-spatie-activitylog` | `spatie-laravel-activitylog` 0.2.6 | 0.1.0, in this repository. |
 | `redhaven-tenant-spatie-tags` | `spatie-laravel-tags` 0.1.6 | 0.1.0, in this repository. |
+| `redhaven-tenant-spatie-webhook-client` | `spatie-laravel-webhook-client` 0.1.9 | 0.1.0, in this repository. |
 
 ## The gaps
 
@@ -41,6 +42,10 @@ An adapter makes one package tenant-aware through `redhaven-tenant`, and holds t
 | TG-4 | Spatie orders a new tag after the table's last. | Done: the adapter orders it after the tenant's last. |
 | TG-5 | `TagModel::query` can't return an error. | Stays: a read where the tenant is unknown finds nothing. |
 | TG-6 | Spatie's listener of deletes has no hook. | Stays: it takes a deleted model's tags of each tenant. |
+| WC-1 | Spatie's migration is a set, not a function. | Done: the adapter copies it, and a test checks the copy. |
+| WC-2 | `WebhookCall::find` and `WebhookCall::prune` have no hook. | Done: `TenantWebhookCall::find` and `prune` read the tenant's own. |
+| WC-3 | Spatie's command `webhook-client:prune` runs in no tenant. | Stays: the application prunes in each tenant. |
+| WC-4 | Spatie's `QueuedJob` carries no tenant. | Stays: the application's factory carries it. |
 | RT-1 | Work after its tenant's delete still runs. | Open: in `redhaven-tenant` and Tenantry. |
 
 ### SP-1: a read can't fail
@@ -118,9 +123,9 @@ Done.
 
 Open, in `redhaven-tenant` and Tenantry.
 
-- **Before.** In one database, `redhaven_tenantry::run` with a deleted tenant's ID still runs the work. So a late job writes a role, a media item, an activity, or a tag of the deleted tenant, and no delete removes it.
+- **Before.** In one database, `redhaven_tenantry::run` with a deleted tenant's ID still runs the work. So a late job writes a role, a media item, an activity, a tag, or a webhook call of the deleted tenant, and no delete removes it.
 - **Why the adapter can't stop it.** `redhaven-tenant` says which tenant the work is for, not whether it exists.
-- **What the adapter has now.** Each adapter's `tests/lifecycle.rs` models it: in one database, a create during the delete leaves a row, and the media library's add leaves its file too. `work_as_a_deleted_tenant_writes_its_rows_in_one_database_alone`, `work_as_a_deleted_tenant_writes_its_media_in_one_database_alone`, `work_as_a_deleted_tenant_logs_its_activity_in_one_database_alone`, and `work_as_a_deleted_tenant_creates_its_tag_in_one_database_alone` in `with-tenantry/` check it. With a database for each tenant, the work fails, because the database's connection is gone.
+- **What the adapter has now.** Each adapter's `tests/lifecycle.rs` models it: in one database, a create during the delete leaves a row, and the media library's add leaves its file too. `work_as_a_deleted_tenant_writes_its_rows_in_one_database_alone`, `work_as_a_deleted_tenant_writes_its_media_in_one_database_alone`, `work_as_a_deleted_tenant_logs_its_activity_in_one_database_alone`, `work_as_a_deleted_tenant_creates_its_tag_in_one_database_alone`, and `work_as_a_deleted_tenant_stores_its_call_in_one_database_alone` in `with-tenantry/` check it. With a database for each tenant, the work fails, because the database's connection is gone.
 - **Done when.** Tenantry's `run` refuses a deleted tenant, or `redhaven-tenant` says that a tenant is gone, and the model's fault in one database is gone.
 
 ### ML-1: Spatie's migrations aren't functions
@@ -255,3 +260,37 @@ Stays.
 - **Why the adapter can't reach it.** The listener writes the table with no hook.
 - **What the adapter has now.** A model of one tenant has the tags of its tenant alone, so the listener takes no other tenant's. `spatie_s_listener_takes_each_tag_from_a_deleted_model` checks it.
 - **Stays.** A model that several tenants tag, such as a central model, loses its tags of each tenant. The application takes them in each tenant with `TenantTaggable::detach_all`.
+
+### WC-1: Spatie's migration is a set, not a function
+
+Done.
+
+- **Before.** Spatie's provider runs its migration of `webhook_calls`. `migrations!` gives it as a `db::Migrations` set, whose step is private. A tenancy package's tenant migrations can't take the set or call the step.
+- **What the adapter has now.** `create_tables` creates the same table, then adds the tenant column. The application registers Spatie's provider with `without_migrations()`. `tests/tenant_tables.rs` checks that `create_tables` makes the table of Spatie's migration and `add_tenant_columns`.
+- **Stays.** A later Spatie release that changes its table fails the test, and needs a new function of the adapter.
+
+### WC-2: Spatie's find and prune reach every tenant
+
+Done.
+
+- **Before.** `WebhookCall::find` reads `db::table("webhook_calls")` by the ID, and `WebhookCall::prune` deletes its old rows.
+- **Why the adapter can't reach Spatie's.** Both are Spatie's own functions of the table, with no hook of the model.
+- **What the adapter has now.** `TenantWebhookCall::find` and `TenantWebhookCall::prune` read and delete the calls of the work's tenant alone.
+- **Stays.** With a database for each tenant, Spatie's read the tenant's database, so they hold there. In one database, they reach each tenant's calls: `spatie_s_find_finds_the_call_of_any_tenant` and `spatie_s_prune_deletes_the_old_calls_of_each_tenant` in `tests/tenants.rs` pin them, and `Finding::SpatieFind` and `Finding::SpatiePrune` are in `OPEN` of the oracle. The application finds and prunes with `TenantWebhookCall`.
+
+### WC-3: the console command runs in no tenant
+
+Stays.
+
+- **Before.** `webhook-client:prune` deletes the old calls of the table, with `WebhookCall::prune`.
+- **Why the adapter can't reach it.** The command is Spatie's own, and calls Spatie's prune, not the model's.
+- **What the adapter has now.** In one database, the command prunes the old calls of each tenant, which keeps no tenant's call past its age. With a database for each tenant, it prunes central's alone. `spatie_s_prune_command_prunes_the_database_of_central_and_the_crate_s_each_tenant` in `with-tenantry/` checks both. The application prunes in each tenant with `TenantWebhookCall::prune`.
+- **Done when.** Tenantry runs a command in each tenant.
+
+### WC-4: Spatie's `QueuedJob` carries no tenant
+
+Stays.
+
+- **Before.** `QueuedJob` dispatches the job that its factory makes, and a worker runs it outside every tenant.
+- **Why the adapter can't reach it.** The adapter can't name Tenantry's `in_tenant`, and the job is the application's.
+- **What the adapter has now.** `TenantWebhookCall` gives the factory the call's tenant. The README shows a job that carries it, and finds the call again in its tenant. `a_job_that_carries_its_tenant_finds_its_call_and_one_without_is_refused` in `with-tenantry/` checks both.

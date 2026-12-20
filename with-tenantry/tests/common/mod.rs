@@ -164,7 +164,8 @@ impl Deployment {
     /// Spatie's permissions with `TenantRole`, Spatie's media library with the tenants, whose
     /// disk `public` is in the deployment's directory, and Spatie's activity log in
     /// `TenantActivity`, whose observers log each write of a `Post`, and Spatie's tags in
-    /// `TenantTag`, whose listener takes each tag from a deleted `Post`.
+    /// `TenantTag`, whose listener takes each tag from a deleted `Post`, and Spatie's webhook client,
+    /// whose calls the crate's model stores.
     pub fn app(
         &self,
         configure: impl FnOnce(ApplicationBuilder) -> ApplicationBuilder,
@@ -206,6 +207,8 @@ impl Deployment {
                     .without_migrations(),
                 );
                 providers.add(spatie_tags::service_provider());
+                providers
+                    .add(spatie_laravel_webhook_client::service_provider().without_migrations());
             })
             .with_services(|services| {
                 services.instance(media_library());

@@ -24,12 +24,15 @@ redhaven-tenant-spatie-activitylog = { path = "../adapters/spatie-activitylog" }
 redhaven-tenant-spatie-medialibrary = { path = "../adapters/spatie-medialibrary" }
 redhaven-tenant-spatie-permission = { path = "../adapters/spatie-permission" }
 redhaven-tenant-spatie-tags = { path = "../adapters/spatie-tags" }
+redhaven-tenant-spatie-webhook-client = { path = "../adapters/spatie-webhook-client" }
 redhaven-tenantry = "=0.12.0"
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 spatie-laravel-activitylog = "0.2.6"
 spatie-laravel-medialibrary = "0.1.13"
 spatie-laravel-permission = "0.1.7"
 spatie-laravel-tags = "0.1.6"
+spatie-laravel-webhook-client = "0.1.9"
 # Each test keeps its disk in a directory of its own. Spatie already builds it.
 tempfile = "3"
 

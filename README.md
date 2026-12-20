@@ -8,6 +8,7 @@ Each adapter is a crate of its own, with its own version, published to crates.io
 | --- | --- | --- |
 | [`redhaven-tenant-spatie-activitylog`](adapters/spatie-activitylog/README.md) | `spatie-laravel-activitylog` | `adapters/spatie-activitylog/` |
 | [`redhaven-tenant-spatie-tags`](adapters/spatie-tags/README.md) | `spatie-laravel-tags` | `adapters/spatie-tags/` |
+| [`redhaven-tenant-spatie-webhook-client`](adapters/spatie-webhook-client/README.md) | `spatie-laravel-webhook-client` | `adapters/spatie-webhook-client/` |
 | [`redhaven-tenant-spatie-medialibrary`](adapters/spatie-medialibrary/README.md) | `spatie-laravel-medialibrary` | `adapters/spatie-medialibrary/` |
 | [`redhaven-tenant-spatie-permission`](adapters/spatie-permission/README.md) | `spatie-laravel-permission` | `adapters/spatie-permission/` |
 
