@@ -238,6 +238,48 @@ async fn run_as_two_tenants_gives_each_its_calls_and_central_its_own() {
     }
 }
 
+/// A job without its tenant, on the queue `sync`, runs at once in the tenant of its dispatch. With
+/// a database for each tenant, it starts on the application's database, and Tenantry refuses its
+/// find of the call there.
+#[laravel::test]
+async fn a_job_without_its_tenant_on_the_queue_sync_finds_its_call_only_in_one_database() {
+    for mode in MODES {
+        let deployment = Deployment::new("wh_sync", mode);
+        deployment
+            .run(deployment.app(|app| app), async || {
+                create_acme_and_globex().await?;
+                let process = || async {
+                    match processor(false).process(request("wh_sync acme")).await {
+                        Ok(response) => {
+                            drop(response);
+                            Ok(())
+                        }
+                        Err(spatie_laravel_webhook_client::Error::Framework(error)) => Err(error),
+                        Err(error) => panic!("{error}"),
+                    }
+                };
+                let processed = run(tenant_id("acme"), process).await;
+                if mode == Mode::OneDatabase {
+                    processed?;
+                    assert_eq!(handled("wh_sync"), [row("acme", "wh_sync acme")]);
+                    return Ok(());
+                }
+                let error =
+                    processed.expect_err("the job finds its call on the application's database");
+                assert!(
+                    matches!(
+                        error.downcast_ref::<redhaven_tenantry::Error>(),
+                        Some(redhaven_tenantry::Error::LostTenantDatabase { .. })
+                    ),
+                    "{error}"
+                );
+                assert_eq!(handled("wh_sync"), []);
+                Ok(())
+            })
+            .await;
+    }
+}
+
 /// The webhook route: Spatie's processor, in the tenant of the request's domain.
 async fn webhook(request: Request) -> Result<Response, spatie_laravel_webhook_client::Error> {
     processor(true).process(request).await
