@@ -29,12 +29,17 @@
 /adapters/spatie-tags/src/lib.rs                    @therecluse26
 /adapters/spatie-tags/tests/lifecycle.rs            @therecluse26
 /adapters/spatie-tags/tests/tenant_tables.rs        @therecluse26
+/adapters/spatie-webhook-client/Cargo.toml          @therecluse26
+/adapters/spatie-webhook-client/src/lib.rs          @therecluse26
+/adapters/spatie-webhook-client/tests/lifecycle.rs  @therecluse26
+/adapters/spatie-webhook-client/tests/tenant_tables.rs  @therecluse26
 
 # The open findings of each oracle, whose forms it leaves out.
 /with-tenantry/tests/spatie_activitylog_oracle/known.rs  @therecluse26
 /with-tenantry/tests/spatie_medialibrary_oracle/known.rs  @therecluse26
 /with-tenantry/tests/spatie_permission_oracle/known.rs  @therecluse26
 /with-tenantry/tests/spatie_tags_oracle/known.rs  @therecluse26
+/with-tenantry/tests/spatie_webhook_client_oracle/known.rs  @therecluse26
 
 # The checks, CI, and how mutants run.
 /scripts/                                           @therecluse26

@@ -141,6 +141,32 @@ const ADAPTERS: &[Adapter] = &[
             ),
         ],
     },
+    Adapter {
+        folder: "spatie-webhook-client",
+        adapts: "spatie-laravel-webhook-client",
+        layers: &["error", "tenant", "model", "schema"],
+        surfaces: &[
+            (
+                "spatie_laravel_webhook_client",
+                &["model"],
+                "Only `src/model.rs` reaches Spatie's crate: its `WebhookCallModel`, and its \
+                 `WebhookCall`. Give the other modules plain values.",
+            ),
+            (
+                "laravel::db",
+                &["model", "schema"],
+                "Only `src/model.rs` and `src/schema.rs` reach the database: the calls' reads and \
+                 writes, and the migration. Give the other modules plain values, such as the \
+                 tenant's ID.",
+            ),
+            (
+                "laravel::config",
+                &["tenant"],
+                "Only `src/tenant.rs` reads the application's config: it tells a Tenantry older \
+                 than 0.12.1 by its config section. The adapter has no config of its own.",
+            ),
+        ],
+    },
 ];
 
 /// The surfaces of each adapter, with the only modules that use each one, and what the others do

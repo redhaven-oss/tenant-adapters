@@ -3465,12 +3465,15 @@ dependencies = [
  "redhaven-tenant-spatie-medialibrary",
  "redhaven-tenant-spatie-permission",
  "redhaven-tenant-spatie-tags",
+ "redhaven-tenant-spatie-webhook-client",
  "redhaven-tenantry",
  "serde",
+ "serde_json",
  "spatie-laravel-activitylog",
  "spatie-laravel-medialibrary",
  "spatie-laravel-permission",
  "spatie-laravel-tags",
+ "spatie-laravel-webhook-client",
  "tempfile",
 ]
 
@@ -3514,6 +3517,19 @@ dependencies = [
  "redhaven-tenant",
  "serde_json",
  "spatie-laravel-tags",
+ "thiserror",
+]
+
+[[package]]
+name = "redhaven-tenant-spatie-webhook-client"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "laravel-rust",
+ "redhaven-tenant",
+ "serde",
+ "serde_json",
+ "spatie-laravel-webhook-client",
  "thiserror",
 ]
 
@@ -4200,6 +4216,25 @@ dependencies = [
  "laravel-rust",
  "serde",
  "serde_json",
+ "spatie-laravel-package-tools",
+ "thiserror",
+]
+
+[[package]]
+name = "spatie-laravel-webhook-client"
+version = "0.1.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7a8ef7aaa67fafa1e5851351456145744dfa136ccaaab8467803c5106b8a3a4b"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "clap",
+ "hex",
+ "hmac",
+ "laravel-rust",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
  "spatie-laravel-package-tools",
  "thiserror",
 ]
