@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Publishes one adapter to crates.io: `scripts/publish spatie-permission`, by its folder. An adapter
 # whose version crates.io has already stays out, so a run after one that uploaded it publishes
-# nothing. `.github/workflows/release.yml` runs it on the adapter's tag. The other arguments go to
+# nothing. `.github/workflows/release.yml` runs it on main, for each adapter. The other arguments go to
 # `cargo publish`: `scripts/publish spatie-permission --dry-run` uploads nothing.
 set -euo pipefail
 cd "$(dirname "$0")/.."

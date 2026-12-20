@@ -35,7 +35,7 @@ For each adapter, in `adapters/<folder>/`:
 - `with-tenantry/tests/<adapter>_oracle/`: random work of several tenants. After each step, it checks that no row was read or written across tenants, and that the delete of a tenant left none of its rows. `OPEN` in its `known.rs` lists the open findings. A fix removes its entry.
 - `scripts/semver <folder>`: CI compares the adapter's public API with its version on crates.io. A break needs a new minor version in its `Cargo.toml`.
 - `scripts/mutants-in-diff --adapter <folder>`: CI runs it on each pull request, on each database. A missed mutant is a changed line that no test checks. Run `scripts/mutants-in-diff --last` to see them on SQLite before you push.
-- A tag `<folder>-v<version>` on main, such as `spatie-permission-v0.1.0`, publishes the adapter, from `.github/workflows/release.yml`.
+- A new version in the adapter's `Cargo.toml` on main publishes it, from `.github/workflows/release.yml`. The run then tags the version `<folder>-v<version>`, such as `spatie-permission-v0.1.0`.
 
 When a review corrects the same mistake twice, add a check instead of a line in this file. Take the first that fits: a type that makes the mistake impossible, a `clippy.toml` entry, a lint, a rule in `rules/tests/architecture.rs`, a behaviour test. Write its message for the next agent, and name the fix in it.
 
