@@ -82,4 +82,4 @@ An agent works with your account. So its pull requests are yours, and you answer
 
 ## Releases
 
-Each adapter has its own version and its own tag. An admin of the repository releases one. The tag, such as `spatie-permission-v0.1.0`, names the adapter's folder and the version in its `Cargo.toml`, and a commit of `main`. Then `.github/workflows/release.yml` runs `scripts/check`, `scripts/semver` for that adapter, and `scripts/publish`, which publishes it to crates.io. It leaves out a version that crates.io has, so a release that stops half way finishes when the job runs again.
+Each adapter has its own version. A push to `main` that changes an adapter's `Cargo.toml` runs `.github/workflows/release.yml`. It runs `scripts/check`, `scripts/semver`, and `scripts/publish` for each adapter, which publishes the adapter's version to crates.io. It leaves out a version that crates.io has, so a push without a new version publishes nothing, and a release that stops half way finishes when the job runs again. Then the run tags each version, such as `spatie-permission-v0.1.0`, unless the tag exists. Anyone who can merge to `main` can release, by raising a version.
