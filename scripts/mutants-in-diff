@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests the mutants in the lines of an adapter's `src/` that differ from main, on the database of
-# `TENANT_ADAPTERS_TEST_DATABASE`, with the adapter's own tests and its tests with Tenantry. A run
+# `TENANT_ADAPTERS_TEST_DATABASE`, with the adapter's own tests and its tests with Tenantry alone,
+# not those of the other adapters in `with-tenantry`. A run
 # skips each mutant that an earlier run caught, on any database. `--adapter spatie-permission`
 # picks one adapter by its folder; without it, the script runs on each adapter in turn. With
 # `--last`, the script fails on a mutant that no run caught. With `--shard 3/8`, each run tests the
@@ -74,6 +75,17 @@ for folder in "${adapters[@]}"; do
   # The adapter's mutants, with its own tests and the tests of `with-tenantry`, which hold its
   # tests with Tenantry.
   packages=(--package "$crate" --test-package "$crate" --test-package redhaven-tenant-adapters-with-tenantry)
+  # Of `with-tenantry`, the tests of this adapter alone: the tests of each adapter there would make
+  # each new adapter slow every adapter's run, past the timeout on a server's database.
+  targets=(--lib)
+  for test in "adapters/$folder"/tests/*.rs "adapters/$folder"/tests/*/main.rs; do
+    [ -f "$test" ] || continue
+    name=${test%/main.rs}
+    name=${name%.rs}
+    targets+=(--test "${name##*/}")
+  done
+  targets+=(--test "${folder//-/_}" --test "${folder//-/_}_oracle")
+  for target in "${targets[@]}"; do packages+=(--cargo-test-arg="$target"); done
 
   # cargo-mutants drops the caught mutants before it divides the rest into shards. Then each
   # database would get other mutants. So the script names the shard's mutants from the whole list,

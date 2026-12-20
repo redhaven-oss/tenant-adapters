@@ -113,6 +113,34 @@ const ADAPTERS: &[Adapter] = &[
             ),
         ],
     },
+    Adapter {
+        folder: "spatie-tags",
+        adapts: "spatie-laravel-tags",
+        layers: &["error", "tenant", "model", "assignments", "query", "schema"],
+        surfaces: &[
+            (
+                "spatie_tags",
+                &["model", "assignments", "query", "schema"],
+                "Only `src/model.rs`, `src/assignments.rs`, `src/query.rs`, and `src/schema.rs` \
+                 reach Spatie's crate: its `TagModel`, its `Taggable`, its `TagQuery`, and its \
+                 migration. Give the other modules plain values.",
+            ),
+            (
+                "laravel::db",
+                &["model", "assignments", "query", "schema"],
+                "Only `src/model.rs`, `src/assignments.rs`, `src/query.rs`, and `src/schema.rs` \
+                 reach the database: the model's reads and writes, the assignments, the filters, \
+                 and the migration. Give the other modules plain values, such as the tenant's ID.",
+            ),
+            (
+                "laravel::config",
+                &["tenant", "model"],
+                "Only `src/tenant.rs` and `src/model.rs` read the application's config: `tenant` \
+                 tells a Tenantry older than 0.12.1 by its config section, and `model` reads the \
+                 table of assignments from Spatie's config. The adapter has no config of its own.",
+            ),
+        ],
+    },
 ];
 
 /// The surfaces of each adapter, with the only modules that use each one, and what the others do
