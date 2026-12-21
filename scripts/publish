@@ -14,7 +14,8 @@ if [ -z "${crate:-}" ]; then
   exit 1
 fi
 
-if info=$(cargo info "$crate@$version" --registry crates-io 2>&1) &&
+# `--color never`: CI sets `CARGO_TERM_COLOR=always`, and colour hides `version:` from `grep`.
+if info=$(cargo info --color never "$crate@$version" --registry crates-io 2>&1) &&
   grep -qE "^version: $version( |$)" <<<"$info"; then
   echo "crates.io has $crate $version, so this run doesn't publish it again."
   exit 0
