@@ -8,11 +8,11 @@ use common::deployment::{Deployment, together};
 use common::{Article, count, descriptions, log, row, rows, tenant};
 use laravel::db;
 use laravel::model::create;
-use redhaven_tenant::Current;
+use redhaven_tenant_contract::Current;
 
 /// Logs the activity `description` on the article `1` in `scope`, on a connection of the pool.
 async fn log_in(scope: Current, description: String) -> spatie_activitylog::Result<Option<i64>> {
-    redhaven_tenant::enter(scope, async move { log(1, &description).await }).await
+    redhaven_tenant_contract::enter(scope, async move { log(1, &description).await }).await
 }
 
 #[laravel::test]
@@ -48,7 +48,7 @@ async fn writers_in_many_tenants_each_log_an_activity_of_their_own() {
         expected.extend(ids.map(|id| row(id, id)));
         assert_eq!(rows().await?, expected);
         for id in ids {
-            let seen = redhaven_tenant::enter(tenant(id), descriptions()).await?;
+            let seen = redhaven_tenant_contract::enter(tenant(id), descriptions()).await?;
             assert_eq!(seen, [id]);
         }
         Ok(())
@@ -63,7 +63,7 @@ async fn a_committed_activity_of_a_tenant_is_never_seen_on_the_connections_of_an
         log_in(tenant("acme"), "acme".to_owned()).await?;
 
         let work = ["acme", "globex", "acme", "globex"]
-            .map(|scope| redhaven_tenant::enter(tenant(scope), descriptions()));
+            .map(|scope| redhaven_tenant_contract::enter(tenant(scope), descriptions()));
         let seen: Vec<_> = Box::pin(together(work))
             .await
             .into_iter()
@@ -84,7 +84,7 @@ async fn the_activity_of_a_model_s_write_commits_and_rolls_back_with_the_write()
             .into_iter()
             .enumerate()
             .map(|(n, id)| {
-                redhaven_tenant::enter(tenant(id), async move {
+                redhaven_tenant_contract::enter(tenant(id), async move {
                     db::default_connection()?
                         .transaction(async |_| {
                             create!(Article { title: id }).await?;

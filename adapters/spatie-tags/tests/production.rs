@@ -7,18 +7,18 @@ mod common;
 use common::deployment::{Deployment, together};
 use common::{assignment, assignments, names, post, post_s, row, rows, tag, tags, tenant};
 use laravel::db;
-use redhaven_tenant::Current;
+use redhaven_tenant_contract::Current;
 use redhaven_tenant_spatie_tags::TenantTag;
 use spatie_tags::Tags;
 
 /// Finds or creates the tag `name` in `scope`, on a connection of the pool.
 async fn tag_in(scope: Current, name: String) -> laravel::Result<TenantTag> {
-    redhaven_tenant::enter(scope, async move { tag(&name).await }).await
+    redhaven_tenant_contract::enter(scope, async move { tag(&name).await }).await
 }
 
 /// The names of the tags of the tenant `id`, in their order.
 async fn names_in(id: &str) -> laravel::Result<Vec<String>> {
-    let tags = redhaven_tenant::enter(tenant(id), async {
+    let tags = redhaven_tenant_contract::enter(tenant(id), async {
         Tags::<TenantTag>::ordered().get().await
     })
     .await?;
@@ -93,7 +93,7 @@ async fn writers_in_two_tenants_tag_one_post_at_once_and_each_keeps_its_own() {
             .into_iter()
             .enumerate()
             .map(|(n, id)| {
-                redhaven_tenant::enter(tenant(id), async move {
+                redhaven_tenant_contract::enter(tenant(id), async move {
                     let tags = tags();
                     let name = format!("{id} {n}");
                     post_s(one).attach_names(&tags, &[&name], None).await?;
@@ -103,7 +103,7 @@ async fn writers_in_two_tenants_tag_one_post_at_once_and_each_keeps_its_own() {
         for done in Box::pin(together(work)).await {
             done?;
         }
-        let synced = redhaven_tenant::enter(tenant("acme"), async move {
+        let synced = redhaven_tenant_contract::enter(tenant("acme"), async move {
             let tags = tags();
             post_s(one).sync_names(&tags, &["acme 0"], None).await
         })

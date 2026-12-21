@@ -5,7 +5,7 @@ mod common;
 
 use common::*;
 use laravel::testing::prelude::*;
-use redhaven_tenant::Current;
+use redhaven_tenant_contract::Current;
 use redhaven_tenant_spatie_permission::{TenantRegistrar, TenantRole};
 use spatie_permission::{GrantModel, PermissionModel, Registrar, Role, RoleModel};
 
@@ -13,12 +13,12 @@ laravel::db::migrations!(fn spatie_migrations = "tests/spatie_migrations");
 
 #[test]
 fn the_program_has_no_tenancy_package_and_still_names_the_tenant_tables() {
-    let mut tables: Vec<_> = redhaven_tenant::tenant_tables()
+    let mut tables: Vec<_> = redhaven_tenant_contract::tenant_tables()
         .map(|table| (table.table(), table.column()))
         .collect();
     tables.sort_unstable();
 
-    assert!(redhaven_tenant::tenancy().is_none());
+    assert!(redhaven_tenant_contract::tenancy().is_none());
     assert_eq!(
         tables,
         [("permissions", "tenant_id"), ("roles", "tenant_id")]
@@ -55,7 +55,7 @@ async fn without_a_tenancy_package_only_work_in_a_tenant_has_a_tenant() -> larav
         (Current::Central, 2),
         (Current::Outside, 3),
     ] {
-        seen.push(redhaven_tenant::enter(scope, grant(id)).await?);
+        seen.push(redhaven_tenant_contract::enter(scope, grant(id)).await?);
     }
 
     let admin = (vec!["admin".to_owned()], true);
@@ -68,7 +68,7 @@ async fn without_a_tenancy_package_only_work_in_a_tenant_has_a_tenant() -> larav
         rows("permissions").await?,
         [row("", "edit articles"), row("acme", "edit articles")]
     );
-    let in_central = redhaven_tenant::enter(Current::Central, async {
+    let in_central = redhaven_tenant_contract::enter(Current::Central, async {
         let registrar = registrar::<TenantRole>().await?;
         let mut names = Vec::new();
         for id in 1..=3 {
@@ -94,7 +94,7 @@ async fn without_a_tenancy_package_a_tenant_s_id_still_has_1_to_63_characters()
             let found = registrar.find_role("admin", "web", None).await;
             Ok::<_, laravel::Error>((created, found))
         };
-        let (created, found) = redhaven_tenant::enter(tenant(&id), work).await?;
+        let (created, found) = redhaven_tenant_contract::enter(tenant(&id), work).await?;
 
         let error = created.expect_err("the ID is invalid");
         assert!(
@@ -206,7 +206,7 @@ async fn spatie_alone_does_the_work_of_the_script() -> laravel::Result<()> {
 async fn without_a_tenancy_package_the_crate_does_the_work_of_spatie_alone() -> laravel::Result<()>
 {
     let outside = script(&*registrar::<TenantRole>().await?).await?;
-    let in_central = redhaven_tenant::enter(Current::Central, async {
+    let in_central = redhaven_tenant_contract::enter(Current::Central, async {
         let registrar = TenantRegistrar::new(spatie_permission::PermissionConfig {
             cache_key: "central".into(),
             ..Default::default()

@@ -2,7 +2,7 @@
 
 This file records the gaps of each adapter. For each gap, it says what the adapter does, what stays the application's job, and why. A gap of an adapted package goes in the adapter's README too, under "Upstream limits".
 
-An adapter makes one package tenant-aware through `redhaven-tenant`, and holds tenant rows as Sourcery does: a `tenant_id` column in each table of tenant rows, read from `redhaven_tenant::current()`, and each such table named with `tenant_table!`. It changes no code of the package, and needs no change of it. So each gap is a hook that the package doesn't have. The adapter does that work itself, or the gap stays: a limit of the README, with what the application does about it. Only `redhaven-tenant` and Tenantry, this organization's own packages, close a gap from outside the adapter.
+An adapter makes one package tenant-aware through `redhaven-tenant-contract`, and holds tenant rows as Sourcery does: a `tenant_id` column in each table of tenant rows, read from `redhaven_tenant_contract::current()`, and each such table named with `tenant_table!`. It changes no code of the package, and needs no change of it. So each gap is a hook that the package doesn't have. The adapter does that work itself, or the gap stays: a limit of the README, with what the application does about it. Only `redhaven-tenant-contract` and Tenantry, this organization's own packages, close a gap from outside the adapter.
 
 ## The adapters
 
@@ -30,7 +30,7 @@ An adapter makes one package tenant-aware through `redhaven-tenant`, and holds t
 | ML-2 | Spatie's `MediaJob` carries no tenant. | Stays: the application's `conversion_job` carries it. |
 | ML-3 | The temporary uploads' query can't return an error. | Stays: a read where the tenant is unknown finds nothing. |
 | ML-4 | Spatie's console commands run in no tenant. | Stays: they fail with `Error::Outside`. |
-| ML-5 | `redhaven-tenant` names no directory of a tenant. | Stays: the adapter uses Tenantry's, `tenants/<id>`. |
+| ML-5 | `redhaven-tenant-contract` names no directory of a tenant. | Stays: the adapter uses Tenantry's, `tenants/<id>`. |
 | ML-6 | A failed add keeps its file when Spatie can't read the row. | Stays: an add during the delete can leave its file. |
 | AL-1 | Spatie's migration is a set, not a function. | Done: the adapter copies it, and a test checks the copy. |
 | AL-2 | Spatie's `ModelActivityLog::query` has no hook. | Done: `TenantActivityQuery` reads the tenant's own. |
@@ -46,7 +46,7 @@ An adapter makes one package tenant-aware through `redhaven-tenant`, and holds t
 | WC-2 | `WebhookCall::find` and `WebhookCall::prune` have no hook. | Done: `TenantWebhookCall::find` and `prune` read the tenant's own. |
 | WC-3 | Spatie's command `webhook-client:prune` runs in no tenant. | Stays: the application prunes in each tenant. |
 | WC-4 | Spatie's `QueuedJob` carries no tenant. | Stays: the application's factory carries it. |
-| RT-1 | Work after its tenant's delete still runs. | Open: in `redhaven-tenant` and Tenantry. |
+| RT-1 | Work after its tenant's delete still runs. | Open: in `redhaven-tenant-contract` and Tenantry. |
 
 ### SP-1: a read can't fail
 
@@ -121,12 +121,12 @@ Done.
 
 ### RT-1: work after its tenant's delete
 
-Open, in `redhaven-tenant` and Tenantry.
+Open, in `redhaven-tenant-contract` and Tenantry.
 
 - **Before.** In one database, `redhaven_tenantry::run` with a deleted tenant's ID still runs the work. So a late job writes a role, a media item, an activity, a tag, or a webhook call of the deleted tenant, and no delete removes it.
-- **Why the adapter can't stop it.** `redhaven-tenant` says which tenant the work is for, not whether it exists.
+- **Why the adapter can't stop it.** `redhaven-tenant-contract` says which tenant the work is for, not whether it exists.
 - **What the adapter has now.** Each adapter's `tests/lifecycle.rs` models it: in one database, a create during the delete leaves a row, and the media library's add leaves its file too. `work_as_a_deleted_tenant_writes_its_rows_in_one_database_alone`, `work_as_a_deleted_tenant_writes_its_media_in_one_database_alone`, `work_as_a_deleted_tenant_logs_its_activity_in_one_database_alone`, `work_as_a_deleted_tenant_creates_its_tag_in_one_database_alone`, and `work_as_a_deleted_tenant_stores_its_call_in_one_database_alone` in `with-tenantry/` check it. With a database for each tenant, the work fails, because the database's connection is gone.
-- **Done when.** Tenantry's `run` refuses a deleted tenant, or `redhaven-tenant` says that a tenant is gone, and the model's fault in one database is gone.
+- **Done when.** Tenantry's `run` refuses a deleted tenant, or `redhaven-tenant-contract` says that a tenant is gone, and the model's fault in one database is gone.
 
 ### ML-1: Spatie's migrations aren't functions
 
@@ -143,7 +143,7 @@ Stays.
 - **Before.** Spatie queues each conversion and each set of responsive images in `MediaJob`, which a worker runs outside every tenant.
 - **Why the adapter can't reach it.** The job is Spatie's own, with no middleware, and the adapter can't name Tenantry's `in_tenant`.
 - **What the adapter has now.** `MediaJob` fails with `Error::Outside`, and retries. The README shows a job of the application for `conversion_job`, which carries the tenant. `the_application_s_conversion_job_runs_in_its_tenant` and `spatie_s_conversion_job_runs_outside_every_tenant_and_fails` in `with-tenantry/` check both. `CleanupMedia` needs no tenant: it deletes paths, and reads no row.
-- **Done when.** `redhaven-tenant` carries a tenant through a queue, and Spatie's job runs in it.
+- **Done when.** `redhaven-tenant-contract` carries a tenant through a queue, and Spatie's job runs in it.
 
 ### ML-3: the temporary uploads' query can't fail
 
@@ -162,12 +162,12 @@ Stays.
 
 ### ML-5: a tenant's directory is Tenantry's
 
-Stays, until `redhaven-tenant` names a tenant's directory.
+Stays, until `redhaven-tenant-contract` names a tenant's directory.
 
 - **Before.** Spatie puts each file at `<id>/<uuid>/<name>` on its disk.
 - **What the adapter has now.** `TenantPathGenerator` puts a tenant's files under `tenants/<tenant>`, the directory that Tenantry's `tenants::delete` deletes from each disk. A tenant's ID that names no single directory is `Error::UnsafeTenant`. `the_delete_of_a_tenant_deletes_its_media_and_its_files` in `with-tenantry/` checks the delete.
 - **Stays.** Another tenancy package deletes another directory, or none.
-- **Done when.** `redhaven-tenant` names the directory of a tenant, and the adapter reads it.
+- **Done when.** `redhaven-tenant-contract` names the directory of a tenant, and the adapter reads it.
 
 ### ML-6: a failed add keeps its file
 

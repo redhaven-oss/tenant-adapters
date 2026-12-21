@@ -1,9 +1,9 @@
 [package]
 name = "redhaven-tenant-spatie-tags"
-version = "0.1.0"
+version = "0.1.1"
 edition.workspace = true
 rust-version.workspace = true
-description = "Tenants for spatie-laravel-tags: each tenant has its own tags, through redhaven-tenant."
+description = "Tenants for spatie-laravel-tags: each tenant has its own tags, through redhaven-tenant-contract."
 license.workspace = true
 repository.workspace = true
 readme = "README.md"
@@ -28,7 +28,7 @@ exclude = [
 [dependencies]
 laravel-rust = { version = "0.4", default-features = false, features = ["database"] }
 # Which tenant the running work is for, from the application's tenancy package, if it has one.
-redhaven-tenant = "1"
+redhaven-tenant-contract = "1"
 # The JSON of a tag's names and slugs, as Spatie stores them.
 serde_json = "1"
 spatie-laravel-tags = "0.1.6"

@@ -6,19 +6,19 @@ mod common;
 use common::*;
 use laravel::db;
 use laravel::testing::prelude::*;
-use redhaven_tenant::Current;
+use redhaven_tenant_contract::Current;
 use spatie_medialibrary::{Media, MediaLibrary};
 
 laravel::db::migrations!(fn spatie_migrations = "tests/spatie_migrations");
 
 #[test]
 fn the_program_has_no_tenancy_package_and_still_names_the_tenant_tables() {
-    let mut tables: Vec<_> = redhaven_tenant::tenant_tables()
+    let mut tables: Vec<_> = redhaven_tenant_contract::tenant_tables()
         .map(|table| (table.table(), table.column()))
         .collect();
     tables.sort_unstable();
 
-    assert!(redhaven_tenant::tenancy().is_none());
+    assert!(redhaven_tenant_contract::tenancy().is_none());
     assert_eq!(
         tables,
         [("media", "tenant_id"), ("temporary_uploads", "tenant_id")]
@@ -33,7 +33,7 @@ async fn without_a_tenancy_package_only_work_in_a_tenant_has_a_tenant() -> larav
         (Current::Central, "central.txt"),
         (Current::Outside, "outside.txt"),
     ] {
-        let media = redhaven_tenant::enter(scope, add(1, name)).await?;
+        let media = redhaven_tenant_contract::enter(scope, add(1, name)).await?;
         paths.push(media.original_path.starts_with("tenants/acme/"));
     }
 
@@ -47,9 +47,9 @@ async fn without_a_tenancy_package_only_work_in_a_tenant_has_a_tenant() -> larav
         ]
     );
     let seen = [
-        redhaven_tenant::enter(tenant("acme"), names(1)).await?,
-        redhaven_tenant::enter(Current::Central, names(1)).await?,
-        redhaven_tenant::enter(Current::Outside, names(1)).await?,
+        redhaven_tenant_contract::enter(tenant("acme"), names(1)).await?,
+        redhaven_tenant_contract::enter(Current::Central, names(1)).await?,
+        redhaven_tenant_contract::enter(Current::Outside, names(1)).await?,
     ];
     let none = vec!["central.txt".to_owned(), "outside.txt".to_owned()];
     assert_eq!(seen, [vec!["acme.txt".to_owned()], none.clone(), none]);
@@ -60,7 +60,7 @@ async fn without_a_tenancy_package_only_work_in_a_tenant_has_a_tenant() -> larav
 async fn without_a_tenancy_package_a_tenant_s_id_still_has_1_to_63_characters()
 -> laravel::Result<()> {
     for (id, length) in [(String::new(), 0), ("a".repeat(64), 64)] {
-        let error = redhaven_tenant::enter(tenant(&id), add(1, "invalid.txt"))
+        let error = redhaven_tenant_contract::enter(tenant(&id), add(1, "invalid.txt"))
             .await
             .expect_err("the ID is invalid");
         assert!(
@@ -177,7 +177,7 @@ async fn without_a_tenancy_package_the_crate_does_the_work_of_spatie_alone() -> 
 {
     let outside = Box::pin(script()).await?;
     db::table("media").delete().await?;
-    let in_central = Box::pin(redhaven_tenant::enter(Current::Central, script())).await?;
+    let in_central = Box::pin(redhaven_tenant_contract::enter(Current::Central, script())).await?;
 
     assert_eq!(outside, expected());
     assert_eq!(in_central, expected());

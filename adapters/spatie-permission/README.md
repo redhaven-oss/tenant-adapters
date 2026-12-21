@@ -2,7 +2,7 @@
 
 Tenants for [`spatie-laravel-permission`](https://crates.io/crates/spatie-laravel-permission), Spatie's port of laravel-permission to Laravel Rust.
 
-Each tenant has its own roles and permissions. A tenancy package says which tenant the work is for, through [`redhaven-tenant`](https://crates.io/crates/redhaven-tenant), and this crate reads it. The application keeps Spatie's API: its registrar, its checks, its middleware, and its events.
+Each tenant has its own roles and permissions. A tenancy package says which tenant the work is for, through [`redhaven-tenant-contract`](https://crates.io/crates/redhaven-tenant-contract), and this crate reads it. The application keeps Spatie's API: its registrar, its checks, its middleware, and its events.
 
 ## How a tenant maps onto Spatie's tables
 
@@ -64,7 +64,7 @@ let allowed = user.check_permission_to("edit articles").await?;
 - Without a tenancy package: the roles and permissions of no tenant. So a program without one works as it does with Spatie alone.
 - With a tenancy package, in no tenant and not in central: a create fails with `Error::Outside`, and a read finds nothing. A task from `tokio::spawn` starts there, and so does a queued job on a worker. Spawn the task with the tenancy package, as with `redhaven_tenantry::spawn`. Give the job its tenant, as with Tenantry's `in_tenant`.
 - A tenant's ID has 1 to 63 characters. Any other ID is `Error::InvalidTenant`.
-- With the provider of Tenantry 0.12.0 or earlier, a create fails with `Error::OldTenantry`. That Tenantry says nothing through `redhaven-tenant`.
+- With the provider of Tenantry 0.12.0 or earlier, a create fails with `Error::OldTenantry`. That Tenantry says nothing through `redhaven-tenant-contract`.
 
 A role or a permission read in one tenant reaches no row in another. Its `grant_key` there is a key that no row has. With a database for each tenant, another tenant's database holds a row of the same key, so this matters.
 
@@ -75,7 +75,7 @@ A role or a permission read in one tenant reaches no row in another. Its `grant_
 - Spatie's `HasRoles`, its function `permission_to`, and its role helpers use Spatie's own `Role`, which has no tenant. Use `HasTenantRoles`, and the helpers of `TenantRole` and `TenantTeamRole`. `PermissionTo::<TenantRole>::new` and `PermissionMiddleware<U, TenantRole>` take the crate's role.
 - Spatie's console commands run in no tenant. With a tenancy package, their creates fail with `Error::Outside`. Run the work in a command of the application, in the tenant.
 - Spatie's `delete_model_assignments` deletes the assignments of a model in each tenant of the database. Call the crate's `delete_model_assignments`, which deletes them in the work's tenant alone. `spatie_s_delete_of_a_model_s_assignments_deletes_them_in_each_tenant` in `tests/tenants.rs` pins Spatie's.
-- With one database for all tenants, work that runs after its tenant was deleted writes rows of that tenant. Tenantry's `run` still runs the work, and `redhaven-tenant` doesn't say that a tenant is gone. `tests/lifecycle.rs` models it, and `work_as_a_deleted_tenant_writes_its_rows_in_one_database_alone` in `with-tenantry/` checks it. With a database for each tenant, that work fails, because the database is gone.
+- With one database for all tenants, work that runs after its tenant was deleted writes rows of that tenant. Tenantry's `run` still runs the work, and `redhaven-tenant-contract` doesn't say that a tenant is gone. `tests/lifecycle.rs` models it, and `work_as_a_deleted_tenant_writes_its_rows_in_one_database_alone` in `with-tenantry/` checks it. With a database for each tenant, that work fails, because the database is gone.
 - An earlier Tenantry's `run` without its provider shows the crate no tenancy package. Then the tenants share the roles of no tenant, with no error.
 
 ## Upstream limits

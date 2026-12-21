@@ -1,5 +1,5 @@
 //! A program with a tenancy package: this test binary submits a `Tenancy`, and enters each scope
-//! itself, as a tenancy package does. `redhaven_tenant::tenancy()` is the same in each test of a
+//! itself, as a tenancy package does. `redhaven_tenant_contract::tenancy()` is the same in each test of a
 //! binary, so the tests of a program without one are in other files.
 
 mod common;
@@ -8,20 +8,20 @@ use common::*;
 use laravel::db;
 use laravel::model::create;
 use laravel::time::SignedDuration;
-use redhaven_tenant::{Current, Tenancy};
+use redhaven_tenant_contract::{Current, Tenancy};
 use redhaven_tenant_spatie_activitylog::{Error, TenantActivityQuery};
 use spatie_activitylog::{ActivityQuery, ModelRef};
 
-redhaven_tenant::tenancy!(Tenancy::new("tenant-adapters-tests"));
+redhaven_tenant_contract::tenancy!(Tenancy::new("tenant-adapters-tests"));
 
 /// Logs the activity `description` on the article `1`, with the work in `scope`.
 async fn log_in(scope: Current, description: &str) -> spatie_activitylog::Result<Option<i64>> {
-    redhaven_tenant::enter(scope, log(1, description)).await
+    redhaven_tenant_contract::enter(scope, log(1, description)).await
 }
 
 /// The descriptions of the activities that the crate reads, with the work in `scope`.
 async fn descriptions_in(scope: Current) -> spatie_activitylog::Result<Vec<String>> {
-    redhaven_tenant::enter(scope, descriptions()).await
+    redhaven_tenant_contract::enter(scope, descriptions()).await
 }
 
 /// The descriptions of the activities that `query` reads, with the work in `scope`.
@@ -29,7 +29,7 @@ async fn read_in(
     scope: Current,
     query: TenantActivityQuery,
 ) -> spatie_activitylog::Result<Vec<String>> {
-    let activities = redhaven_tenant::enter(scope, read(query)).await?;
+    let activities = redhaven_tenant_contract::enter(scope, read(query)).await?;
     Ok(activities
         .into_iter()
         .map(|activity| activity.description)
@@ -39,7 +39,7 @@ async fn read_in(
 /// Deletes the rows of the tenant `id` from each tenant table, as a tenancy package does on
 /// `tenants::delete`.
 async fn delete_tenant(id: &str) -> laravel::Result<()> {
-    for table in redhaven_tenant::tenant_tables() {
+    for table in redhaven_tenant_contract::tenant_tables() {
         db::table(table.table())
             .filter(db::col(table.column()).eq(id))
             .delete()
@@ -54,7 +54,7 @@ fn texts(texts: &[&str]) -> Vec<String> {
 
 #[test]
 fn the_tenancy_package_finds_the_activity_log_and_its_tenant_column() {
-    let tables: Vec<_> = redhaven_tenant::tenant_tables()
+    let tables: Vec<_> = redhaven_tenant_contract::tenant_tables()
         .map(|table| (table.table(), table.column()))
         .collect();
 
@@ -89,13 +89,13 @@ async fn two_tenants_each_have_their_own_activities() -> laravel::Result<()> {
 #[laravel::test(app = common::create)]
 async fn spatie_s_observers_log_a_model_s_events_in_the_tenant_of_the_work() -> laravel::Result<()>
 {
-    redhaven_tenant::enter(tenant("acme"), async {
+    redhaven_tenant_contract::enter(tenant("acme"), async {
         let article = create!(Article { title: "Acme" }).await?;
         article.delete().await?;
         Ok::<_, laravel::Error>(())
     })
     .await?;
-    redhaven_tenant::enter(tenant("globex"), async {
+    redhaven_tenant_contract::enter(tenant("globex"), async {
         create!(Article { title: "Globex" }).await
     })
     .await?;
@@ -108,7 +108,9 @@ async fn spatie_s_observers_log_a_model_s_events_in_the_tenant_of_the_work() -> 
             row("globex", "created")
         ]
     );
-    let acme = redhaven_tenant::enter(tenant("acme"), read(TenantActivityQuery::default())).await?;
+    let acme =
+        redhaven_tenant_contract::enter(tenant("acme"), read(TenantActivityQuery::default()))
+            .await?;
     assert_eq!(acme[0].attribute_changes["attributes"]["title"], "Acme");
     assert_eq!(acme[0].subject_type.as_deref(), Some("article"));
     Ok(())
@@ -118,7 +120,7 @@ async fn spatie_s_observers_log_a_model_s_events_in_the_tenant_of_the_work() -> 
 async fn each_filter_of_the_query_reads_the_activities_of_the_tenant_alone() -> laravel::Result<()>
 {
     for id in ["acme", "globex"] {
-        redhaven_tenant::enter(tenant(id), async {
+        redhaven_tenant_contract::enter(tenant(id), async {
             let logger = logger().await?;
             for (log_name, subject, event) in [
                 ("audit", 1, "published"),
@@ -179,7 +181,7 @@ async fn the_filters_of_a_model_read_the_activities_of_that_model() -> laravel::
             .collect())
     };
 
-    redhaven_tenant::enter(tenant("acme"), async {
+    redhaven_tenant_contract::enter(tenant("acme"), async {
         let first = create!(Article { title: "First" }).await?;
         let second = create!(Article { title: "Second" }).await?;
         logger()
@@ -214,7 +216,7 @@ async fn spatie_s_own_query_reads_the_activities_of_each_tenant_in_one_database(
     log_in(tenant("acme"), "acme published").await?;
     log_in(tenant("globex"), "globex published").await?;
 
-    let seen = redhaven_tenant::enter(tenant("acme"), async {
+    let seen = redhaven_tenant_contract::enter(tenant("acme"), async {
         logger().await?.query(&ActivityQuery::default()).await
     })
     .await?;
@@ -237,7 +239,7 @@ async fn a_clean_deletes_the_old_activities_of_the_tenant_alone() -> laravel::Re
         .unwrap()
         .timestamp();
     for scope in [tenant("acme"), tenant("globex"), Current::Central] {
-        redhaven_tenant::enter(scope, async {
+        redhaven_tenant_contract::enter(scope, async {
             let logger = logger().await?;
             for (description, time) in [("old", long_ago), ("new", laravel::now().timestamp())] {
                 logger.activity().created_at(time).log(description).await?;
@@ -247,11 +249,11 @@ async fn a_clean_deletes_the_old_activities_of_the_tenant_alone() -> laravel::Re
         .await?;
     }
 
-    let cleaned = redhaven_tenant::enter(tenant("acme"), async {
+    let cleaned = redhaven_tenant_contract::enter(tenant("acme"), async {
         logger().await?.clean(7, None).await
     })
     .await?;
-    let in_central = redhaven_tenant::enter(Current::Central, async {
+    let in_central = redhaven_tenant_contract::enter(Current::Central, async {
         logger().await?.clean(7, None).await
     })
     .await?;
@@ -336,7 +338,7 @@ async fn a_tenant_s_id_has_1_to_63_characters() -> laravel::Result<()> {
 
 #[laravel::test(app = common::create)]
 async fn an_activity_never_names_its_own_tenant() -> laravel::Result<()> {
-    let error = redhaven_tenant::enter(tenant("acme"), async {
+    let error = redhaven_tenant_contract::enter(tenant("acme"), async {
         logger()
             .await?
             .activity()
@@ -390,12 +392,12 @@ async fn a_buffered_logger_writes_in_the_tenant_of_its_flush() -> laravel::Resul
     let logger = spatie_activitylog::ModelActivityLog::<
         redhaven_tenant_spatie_activitylog::TenantActivity,
     >::for_model(config);
-    redhaven_tenant::enter(tenant("acme"), async {
+    redhaven_tenant_contract::enter(tenant("acme"), async {
         logger.activity().log("buffered in acme").await
     })
     .await?;
 
-    let flushed = redhaven_tenant::enter(tenant("globex"), logger.flush()).await?;
+    let flushed = redhaven_tenant_contract::enter(tenant("globex"), logger.flush()).await?;
 
     assert_eq!(flushed, 1);
     assert_eq!(

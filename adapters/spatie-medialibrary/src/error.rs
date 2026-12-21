@@ -35,16 +35,16 @@ pub enum Error {
          directory, such as `acme`"
     )]
     UnsafeTenant,
-    /// The work is in a scope of `redhaven-tenant` that this version of the crate doesn't know. A
-    /// later 1.x release of `redhaven-tenant` can add one.
+    /// The work is in a scope of `redhaven-tenant-contract` that this version of the crate doesn't know. A
+    /// later 1.x release of `redhaven-tenant-contract` can add one.
     #[error(
-        "the work on the media is in a scope of `redhaven-tenant` that this \
+        "the work on the media is in a scope of `redhaven-tenant-contract` that this \
          version of `redhaven-tenant-spatie-medialibrary` doesn't know; update \
          `redhaven-tenant-spatie-medialibrary`"
     )]
     UnknownScope,
     /// The application has the provider of a Tenantry older than 0.12.1, which doesn't say through
-    /// `redhaven-tenant` which tenant the work is for. So the tenants would share each media
+    /// `redhaven-tenant-contract` which tenant the work is for. So the tenants would share each media
     /// item.
     ///
     /// The crate tells that Tenantry by the config section that its provider sets. The

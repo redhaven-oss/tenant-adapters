@@ -79,7 +79,7 @@ async fn tables() -> laravel::Result<Vec<(String, String)>> {
 async fn going(table: &str) -> laravel::Result<String> {
     let (columns, indexes) = schema(table).await?;
     if let Some(declared) =
-        redhaven_tenant::tenant_tables().find(|declared| declared.table() == table)
+        redhaven_tenant_contract::tenant_tables().find(|declared| declared.table() == table)
     {
         let column = declared.column();
         if !columns
@@ -108,8 +108,8 @@ async fn going(table: &str) -> laravel::Result<String> {
             let required = columns.iter().any(|found| {
                 found.starts_with(&format!("{column} ")) && found.contains("required=1")
             });
-            let declared =
-                redhaven_tenant::tenant_tables().any(|declared| declared.table() == parent);
+            let declared = redhaven_tenant_contract::tenant_tables()
+                .any(|declared| declared.table() == parent);
             declared && required && on_delete == "CASCADE"
         })
         .map(|(parent, _, _)| format!("with {parent}"))

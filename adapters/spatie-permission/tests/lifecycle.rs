@@ -481,7 +481,7 @@ scenario!(an_assign_and_a_check_in_the_process_of_the_delete, given: Given::Assi
 
 // In one database, Tenantry's `registry::run_as` doesn't need the tenant's row. So work as the
 // tenant that starts before the delete, or a job that runs after it, writes a role of the deleted
-// tenant. `redhaven-tenant` doesn't tell the crate that a tenant was deleted. The README says so in
+// tenant. `redhaven-tenant-contract` doesn't tell the crate that a tenant was deleted. The README says so in
 // its limits.
 fault_in_one_database!(
     a_create_while_the_tenant_is_deleted,

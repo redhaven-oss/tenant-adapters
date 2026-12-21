@@ -7,12 +7,12 @@ mod common;
 use common::deployment::{Deployment, snapshot_isolation, together};
 use common::{account, count, registrar, row, rows, tenant};
 use laravel::db::ErrorKind;
-use redhaven_tenant::Current;
+use redhaven_tenant_contract::Current;
 use redhaven_tenant_spatie_permission::TenantRole;
 
 /// Creates the role `name` in `scope`, on a connection of the pool.
 async fn create_role_in(scope: Current, name: &'static str) -> laravel::Result<()> {
-    redhaven_tenant::enter(scope, async move {
+    redhaven_tenant_contract::enter(scope, async move {
         registrar::<TenantRole>()
             .await?
             .create_role(name, "web", None)
@@ -82,7 +82,7 @@ async fn a_committed_assignment_of_a_tenant_is_never_seen_on_the_connections_of_
     let deployment = Deployment::new("committed");
     deployment
         .run(deployment.configure().create(), async || {
-            let given = redhaven_tenant::enter(tenant("acme"), async {
+            let given = redhaven_tenant_contract::enter(tenant("acme"), async {
                 let registrar = registrar::<TenantRole>().await?;
                 registrar.create_permission("edit articles", "web").await?;
                 registrar.create_role("admin", "web", None).await?;
@@ -93,7 +93,7 @@ async fn a_committed_assignment_of_a_tenant_is_never_seen_on_the_connections_of_
             given.await?;
 
             let work = ["acme", "globex", "acme", "globex"].map(|id| {
-                redhaven_tenant::enter(tenant(id), async {
+                redhaven_tenant_contract::enter(tenant(id), async {
                     let registrar = registrar::<TenantRole>().await?;
                     let user = registrar.user(account(1))?;
                     Ok::<_, laravel::Error>((

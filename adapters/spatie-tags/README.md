@@ -2,7 +2,7 @@
 
 Tenants for [`spatie-laravel-tags`](https://crates.io/crates/spatie-laravel-tags), Spatie's port of laravel-tags to Laravel Rust.
 
-Each tenant has its own tags. A tenancy package says which tenant the work is for, through [`redhaven-tenant`](https://crates.io/crates/redhaven-tenant), and this crate reads it. The application keeps Spatie's API: its `Tags` of lookups and creates, its slugs, its translations, and its listener of deletes.
+Each tenant has its own tags. A tenancy package says which tenant the work is for, through [`redhaven-tenant-contract`](https://crates.io/crates/redhaven-tenant-contract), and this crate reads it. The application keeps Spatie's API: its `Tags` of lookups and creates, its slugs, its translations, and its listener of deletes.
 
 ## How a tenant maps onto Spatie's tables
 
@@ -78,7 +78,7 @@ impl TagPost {
 - Without a tenancy package: the tags of no tenant. So a program without one works as it does with Spatie alone.
 - With a tenancy package, in no tenant and not in central: each write and each call of the crate fails with `Error::Outside`. A task from `tokio::spawn` starts there, and so does a queued job on a worker. Spawn the task with the tenancy package, as with `redhaven_tenantry::spawn`. Give the job its tenant, as with Tenantry's `in_tenant`.
 - A tenant's ID has 1 to 63 characters. Any other ID is `Error::InvalidTenant`.
-- With the provider of Tenantry 0.12.0 or earlier, each write and each call of the crate fails with `Error::OldTenantry`. That Tenantry says nothing through `redhaven-tenant`.
+- With the provider of Tenantry 0.12.0 or earlier, each write and each call of the crate fails with `Error::OldTenantry`. That Tenantry says nothing through `redhaven-tenant-contract`.
 
 ## Limits
 
@@ -95,7 +95,7 @@ impl TagPost {
 
 ## Upstream limits
 
-What `spatie-laravel-tags` 0.1.6 and `redhaven-tenant` 1 don't expose, and what the crate does in its place. The crate needs no change of Spatie's.
+What `spatie-laravel-tags` 0.1.6 and `redhaven-tenant-contract` 1 don't expose, and what the crate does in its place. The crate needs no change of Spatie's.
 
 | What isn't exposed | What the crate does, and what it costs |
 | --- | --- |
@@ -104,7 +104,7 @@ What `spatie-laravel-tags` 0.1.6 and `redhaven-tenant` 1 don't expose, and what 
 | `Tags::types` and `Tags::set_order` read and write the table with no hook. | `TenantTag::types` and `TenantTag::set_order` do the same in the tenant. |
 | Spatie's hook of a create orders a tag after the last of the table. | The crate's hook orders it after the tenant's last, then calls Spatie's. |
 | `TagModel::query` returns a query, not a result. | A read where the tenant is unknown finds no tag, as in Limits. |
-| `redhaven-tenant` doesn't say that a tenant was deleted. | Late work writes tags of a deleted tenant, as in Limits. |
+| `redhaven-tenant-contract` doesn't say that a tenant was deleted. | Late work writes tags of a deleted tenant, as in Limits. |
 
 ## License
 

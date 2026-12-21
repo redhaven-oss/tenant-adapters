@@ -9,7 +9,7 @@ use laravel::config::database::ConnectionConfig;
 use laravel::db;
 use laravel::foundation::ApplicationBuilder;
 use laravel::testing::prelude::*;
-use redhaven_tenant::Current;
+use redhaven_tenant_contract::Current;
 use redhaven_tenant_spatie_webhook_client::{TenantWebhookCall, TenantWebhookCallModel};
 use serde_json::json;
 use spatie_laravel_webhook_client::{
@@ -20,11 +20,11 @@ laravel::db::migrations!(fn spatie_migrations = "tests/spatie_migrations");
 
 #[test]
 fn the_program_has_no_tenancy_package_and_still_names_the_tenant_tables() {
-    let tables: Vec<_> = redhaven_tenant::tenant_tables()
+    let tables: Vec<_> = redhaven_tenant_contract::tenant_tables()
         .map(|table| (table.table(), table.column()))
         .collect();
 
-    assert!(redhaven_tenant::tenancy().is_none());
+    assert!(redhaven_tenant_contract::tenancy().is_none());
     assert_eq!(tables, [("webhook_calls", "tenant_id")]);
 }
 
@@ -36,7 +36,7 @@ async fn without_a_tenancy_package_only_work_in_a_tenant_has_a_tenant() -> larav
         (Current::Central, "central"),
         (Current::Outside, "outside"),
     ] {
-        calls.push(redhaven_tenant::enter(scope, receive(event)).await?);
+        calls.push(redhaven_tenant_contract::enter(scope, receive(event)).await?);
     }
 
     assert_eq!(
@@ -47,7 +47,10 @@ async fn without_a_tenancy_package_only_work_in_a_tenant_has_a_tenant() -> larav
     for scope in [tenant("acme"), Current::Central, Current::Outside] {
         let mut found = Vec::new();
         for call in &calls {
-            let call = redhaven_tenant::enter(scope.clone(), TenantWebhookCall::find(call.call.id));
+            let call = redhaven_tenant_contract::enter(
+                scope.clone(),
+                TenantWebhookCall::find(call.call.id),
+            );
             if let Some(call) = call.await? {
                 found.push(event(&call.call).to_owned());
             }
@@ -63,7 +66,7 @@ async fn without_a_tenancy_package_only_work_in_a_tenant_has_a_tenant() -> larav
 async fn without_a_tenancy_package_a_tenant_s_id_still_has_1_to_63_characters()
 -> laravel::Result<()> {
     for (id, length) in [(String::new(), 0), ("a".repeat(64), 64)] {
-        let error = redhaven_tenant::enter(tenant(&id), receive("invalid"))
+        let error = redhaven_tenant_contract::enter(tenant(&id), receive("invalid"))
             .await
             .expect_err("the ID is invalid");
         assert!(
@@ -227,7 +230,7 @@ async fn run<M: Script>(
 ) -> Vec<String> {
     let deployment = Deployment::new(name);
     Box::pin(deployment.run(app(&deployment), async || {
-        let seen = Box::pin(redhaven_tenant::enter(scope, script::<M>())).await?;
+        let seen = Box::pin(redhaven_tenant_contract::enter(scope, script::<M>())).await?;
         if M::TENANTS {
             let tenants: Vec<String> = db::table("webhook_calls")
                 .select(["tenant_id"])

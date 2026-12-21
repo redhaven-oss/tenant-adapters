@@ -628,7 +628,7 @@ scenario!(work_in_the_process_of_the_delete, given: Given::Assigned, [(0, Op::De
 // database, Tenantry's `registry::run_as` doesn't need the tenant's row, so a create writes a tag
 // of the deleted tenant, and so does an attach of names whose transaction commits after Tenantry's
 // remove, with its assignment. With a database for each tenant, the dropped database takes them
-// with it. `redhaven-tenant` doesn't tell the crate that a tenant was deleted. The README says so
+// with it. `redhaven-tenant-contract` doesn't tell the crate that a tenant was deleted. The README says so
 // in its limits.
 fault!(
     a_create_while_the_tenant_is_deleted,

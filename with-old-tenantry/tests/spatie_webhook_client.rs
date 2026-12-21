@@ -1,5 +1,5 @@
 //! `redhaven-tenant-spatie-webhook-client` in an application with Tenantry 0.12.0, from
-//! crates.io. That Tenantry says nothing through `redhaven-tenant`, so the adapter sees no tenancy
+//! crates.io. That Tenantry says nothing through `redhaven-tenant-contract`, so the adapter sees no tenancy
 //! package. Its provider sets the config section `redhaven_tenantry::Tenancy`, and the adapter
 //! tells it by that.
 
@@ -130,7 +130,7 @@ fn is_old_tenantry(error: &laravel::Error) -> bool {
 
 #[test]
 fn the_program_has_no_tenancy_package_that_the_adapter_reads() {
-    assert!(redhaven_tenant::tenancy().is_none());
+    assert!(redhaven_tenant_contract::tenancy().is_none());
 }
 
 #[laravel::test(app = with_the_provider)]

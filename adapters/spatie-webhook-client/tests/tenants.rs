@@ -1,31 +1,31 @@
 //! A program with a tenancy package: this test binary submits a `Tenancy`, and enters each scope
-//! itself, as a tenancy package does. `redhaven_tenant::tenancy()` is the same in each test of a
+//! itself, as a tenancy package does. `redhaven_tenant_contract::tenancy()` is the same in each test of a
 //! binary, so the tests of a program without one are in other files.
 
 mod common;
 
 use common::*;
 use laravel::db;
-use redhaven_tenant::{Current, Tenancy};
+use redhaven_tenant_contract::{Current, Tenancy};
 use redhaven_tenant_spatie_webhook_client::{Error, TenantWebhookCall, TenantWebhookCallModel};
 use serde_json::json;
 use spatie_laravel_webhook_client::{
     DatabaseWebhookCallModel, WebhookCall, WebhookCallLookup, WebhookCallModel,
 };
 
-redhaven_tenant::tenancy!(Tenancy::new("tenant-adapters-tests"));
+redhaven_tenant_contract::tenancy!(Tenancy::new("tenant-adapters-tests"));
 
 /// Receives the webhook `event`, with the work in `scope`.
 async fn receive_in(
     scope: Current,
     event: &str,
 ) -> Result<TenantWebhookCall, spatie_laravel_webhook_client::Error> {
-    redhaven_tenant::enter(scope, receive(event)).await
+    redhaven_tenant_contract::enter(scope, receive(event)).await
 }
 
 /// The events of the calls that `find` finds by the IDs of `calls`, with the work in `scope`.
 async fn found_in(scope: Current, calls: &[&TenantWebhookCall]) -> laravel::Result<Vec<String>> {
-    redhaven_tenant::enter(scope, async {
+    redhaven_tenant_contract::enter(scope, async {
         let mut found = Vec::new();
         for call in calls {
             if let Some(call) = TenantWebhookCall::find(call.call.id).await? {
@@ -39,7 +39,7 @@ async fn found_in(scope: Current, calls: &[&TenantWebhookCall]) -> laravel::Resu
 
 /// Whether a call of the endpoint `stripe` has the payload's `event`, with the work in `scope`.
 async fn exists_in(scope: Current, event: &str) -> laravel::Result<bool> {
-    let exists = redhaven_tenant::enter(
+    let exists = redhaven_tenant_contract::enter(
         scope,
         TenantWebhookCallModel.exists("stripe", "event", event),
     )
@@ -58,7 +58,7 @@ async fn age_each_call() -> laravel::Result<()> {
 /// Deletes the rows of the tenant `id` from each tenant table, as a tenancy package does on
 /// `tenants::delete`.
 async fn delete_tenant(id: &str) -> laravel::Result<()> {
-    for table in redhaven_tenant::tenant_tables() {
+    for table in redhaven_tenant_contract::tenant_tables() {
         db::table(table.table())
             .filter(db::col(table.column()).eq(id))
             .delete()
@@ -73,7 +73,7 @@ fn texts(texts: &[&str]) -> Vec<String> {
 
 #[test]
 fn the_tenancy_package_finds_the_webhook_calls_and_their_tenant_column() {
-    let tables: Vec<_> = redhaven_tenant::tenant_tables()
+    let tables: Vec<_> = redhaven_tenant_contract::tenant_tables()
         .map(|table| (table.table(), table.column()))
         .collect();
 
@@ -117,9 +117,10 @@ async fn two_tenants_and_central_each_have_their_own_calls() -> laravel::Result<
 #[laravel::test(app = common::create)]
 async fn the_call_of_the_job_is_the_stored_call_of_its_tenant() -> laravel::Result<()> {
     let call = receive_in(tenant("acme"), "acme paid").await?;
-    let found = redhaven_tenant::enter(tenant("acme"), TenantWebhookCall::find(call.call.id))
-        .await?
-        .expect("the call");
+    let found =
+        redhaven_tenant_contract::enter(tenant("acme"), TenantWebhookCall::find(call.call.id))
+            .await?
+            .expect("the call");
 
     assert_eq!(found.tenant_id, "acme");
     assert_eq!(event(&found.call), "acme paid");
@@ -136,7 +137,8 @@ async fn the_call_of_the_job_is_the_stored_call_of_its_tenant() -> laravel::Resu
 async fn spatie_s_find_finds_the_call_of_any_tenant() -> laravel::Result<()> {
     let call = receive_in(tenant("acme"), "acme paid").await?;
 
-    let found = redhaven_tenant::enter(tenant("globex"), WebhookCall::find(call.call.id)).await?;
+    let found =
+        redhaven_tenant_contract::enter(tenant("globex"), WebhookCall::find(call.call.id)).await?;
 
     assert_eq!(found.map(|found| found.id), Some(call.call.id));
     Ok(())
@@ -153,7 +155,7 @@ async fn the_lookup_of_a_profile_reads_the_calls_of_the_tenant_alone() -> larave
     assert!(exists_in(Current::Central, "central paid").await?);
     assert!(!exists_in(tenant("acme"), "central paid").await?);
     assert!(!exists_in(tenant("acme"), "globex paid").await?);
-    let other_endpoint = redhaven_tenant::enter(
+    let other_endpoint = redhaven_tenant_contract::enter(
         tenant("acme"),
         TenantWebhookCallModel.exists("github", "event", "acme paid"),
     )
@@ -164,7 +166,7 @@ async fn the_lookup_of_a_profile_reads_the_calls_of_the_tenant_alone() -> larave
 
 #[laravel::test(app = common::create)]
 async fn a_failed_job_saves_its_error_on_the_call_of_its_tenant() -> laravel::Result<()> {
-    let failed = redhaven_tenant::enter(tenant("acme"), receive_failing("acme paid"))
+    let failed = redhaven_tenant_contract::enter(tenant("acme"), receive_failing("acme paid"))
         .await
         .unwrap_err();
 
@@ -181,7 +183,7 @@ async fn a_failed_job_saves_its_error_on_the_call_of_its_tenant() -> laravel::Re
 async fn a_dispatch_again_clears_the_error_of_the_call() -> laravel::Result<()> {
     let mut call = receive_in(tenant("acme"), "acme paid").await?;
     let error = json!({ "message": "earlier" });
-    redhaven_tenant::enter(
+    redhaven_tenant_contract::enter(
         tenant("acme"),
         TenantWebhookCallModel.save_exception(&mut call, Some(error.clone())),
     )
@@ -189,7 +191,7 @@ async fn a_dispatch_again_clears_the_error_of_the_call() -> laravel::Result<()> 
     assert_eq!(call.call.exception, Some(error.clone()));
     assert_eq!(all().await?[0].exception, Some(error));
 
-    redhaven_tenant::enter(
+    redhaven_tenant_contract::enter(
         tenant("acme"),
         TenantWebhookCallModel.save_exception(&mut call, None),
     )
@@ -206,7 +208,7 @@ async fn the_save_of_an_error_on_the_call_of_another_tenant_is_refused() -> lara
     let before = call.call.updated_at.clone();
 
     for scope in [tenant("globex"), Current::Central] {
-        let error = redhaven_tenant::enter(
+        let error = redhaven_tenant_contract::enter(
             scope,
             TenantWebhookCallModel.save_exception(&mut call, Some(json!({ "message": "across" }))),
         )
@@ -229,7 +231,7 @@ async fn a_call_that_names_another_tenant_saves_no_error_on_its_row() -> laravel
         call: call.call,
     };
 
-    redhaven_tenant::enter(
+    redhaven_tenant_contract::enter(
         tenant("globex"),
         TenantWebhookCallModel.save_exception(&mut forged, Some(json!({ "message": "across" }))),
     )
@@ -249,10 +251,13 @@ async fn a_prune_deletes_the_old_calls_of_the_tenant_alone() -> laravel::Result<
         receive_in(scope, "new").await?;
     }
 
-    let none = redhaven_tenant::enter(tenant("acme"), TenantWebhookCall::prune(None)).await?;
-    let acme = redhaven_tenant::enter(tenant("acme"), TenantWebhookCall::prune(Some(30))).await?;
+    let none =
+        redhaven_tenant_contract::enter(tenant("acme"), TenantWebhookCall::prune(None)).await?;
+    let acme =
+        redhaven_tenant_contract::enter(tenant("acme"), TenantWebhookCall::prune(Some(30))).await?;
     let central =
-        redhaven_tenant::enter(Current::Central, TenantWebhookCall::prune(Some(30))).await?;
+        redhaven_tenant_contract::enter(Current::Central, TenantWebhookCall::prune(Some(30)))
+            .await?;
 
     assert_eq!((none, acme, central), (0, 1, 1));
     assert_eq!(
@@ -281,8 +286,10 @@ async fn a_prune_keeps_the_calls_younger_than_its_days() -> laravel::Result<()> 
         })
         .await?;
 
-    let kept = redhaven_tenant::enter(tenant("acme"), TenantWebhookCall::prune(Some(30))).await?;
-    let pruned = redhaven_tenant::enter(tenant("acme"), TenantWebhookCall::prune(Some(28))).await?;
+    let kept =
+        redhaven_tenant_contract::enter(tenant("acme"), TenantWebhookCall::prune(Some(30))).await?;
+    let pruned =
+        redhaven_tenant_contract::enter(tenant("acme"), TenantWebhookCall::prune(Some(28))).await?;
 
     assert_eq!((kept, pruned), (0, 1));
     Ok(())
@@ -294,7 +301,8 @@ async fn spatie_s_prune_deletes_the_old_calls_of_each_tenant() -> laravel::Resul
     receive_in(tenant("globex"), "globex").await?;
     age_each_call().await?;
 
-    let pruned = redhaven_tenant::enter(tenant("acme"), WebhookCall::prune(Some(30))).await?;
+    let pruned =
+        redhaven_tenant_contract::enter(tenant("acme"), WebhookCall::prune(Some(30))).await?;
 
     assert_eq!(pruned, 2);
     assert_eq!(rows().await?, []);
@@ -303,7 +311,7 @@ async fn spatie_s_prune_deletes_the_old_calls_of_each_tenant() -> laravel::Resul
 
 #[laravel::test(app = common::create)]
 async fn spatie_s_model_stores_calls_of_no_tenant() -> laravel::Result<()> {
-    let call = redhaven_tenant::enter(
+    let call = redhaven_tenant_contract::enter(
         tenant("acme"),
         receive_with(DatabaseWebhookCallModel, "acme"),
     )
@@ -350,7 +358,7 @@ async fn a_tenant_s_id_has_1_to_63_characters() -> laravel::Result<()> {
             matches!(adapter_in(&error), Error::InvalidTenant { length: found } if *found == length),
             "{error}"
         );
-        let error = redhaven_tenant::enter(tenant(&id), TenantWebhookCall::find(1))
+        let error = redhaven_tenant_contract::enter(tenant(&id), TenantWebhookCall::find(1))
             .await
             .unwrap_err();
         assert!(
