@@ -1,9 +1,9 @@
 [package]
 name = "redhaven-tenant-spatie-permission"
-version = "0.1.0"
+version = "0.1.1"
 edition.workspace = true
 rust-version.workspace = true
-description = "Tenants for spatie-laravel-permission: each tenant has its own roles and permissions, through redhaven-tenant."
+description = "Tenants for spatie-laravel-permission: each tenant has its own roles and permissions, through redhaven-tenant-contract."
 license.workspace = true
 repository.workspace = true
 readme = "README.md"
@@ -28,7 +28,7 @@ exclude = [
 [dependencies]
 laravel-rust = { version = "0.4", default-features = false, features = ["database"] }
 # Which tenant the running work is for, from the application's tenancy package, if it has one.
-redhaven-tenant = "1"
+redhaven-tenant-contract = "1"
 spatie-laravel-permission = "0.1.7"
 thiserror = "2"
 

@@ -10,7 +10,7 @@ use laravel::event::Dispatcher;
 use laravel::foundation::ApplicationBuilder;
 use laravel::model::{create, model};
 use laravel::testing::prelude::*;
-use redhaven_tenant::{Current, Id};
+use redhaven_tenant_contract::{Current, Id};
 use redhaven_tenant_spatie_tags::{TenantTag, TenantTaggable, TenantTags};
 use spatie_tags::{HasTags, Tag, TagModel, Tags};
 

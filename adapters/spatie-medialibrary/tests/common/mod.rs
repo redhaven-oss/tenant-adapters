@@ -13,7 +13,7 @@ use laravel::db;
 use laravel::foundation::ApplicationBuilder;
 use laravel::storage;
 use laravel::testing::prelude::*;
-use redhaven_tenant::{Current, Id};
+use redhaven_tenant_contract::{Current, Id};
 use redhaven_tenant_spatie_medialibrary::tenant_library;
 use spatie_medialibrary::{Media, MediaLibrary, ModelRef};
 

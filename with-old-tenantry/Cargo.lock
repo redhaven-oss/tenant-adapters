@@ -3446,21 +3446,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "redhaven-tenant"
-version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bc8fb1238c2771534e5bc13aafced2c8bcf46088e5c1a3bbc7f641d19d9f1e0a"
-dependencies = [
- "inventory",
- "tokio",
-]
-
-[[package]]
 name = "redhaven-tenant-adapters-with-old-tenantry"
 version = "0.1.0"
 dependencies = [
  "laravel-rust",
- "redhaven-tenant",
+ "redhaven-tenant-contract",
  "redhaven-tenant-spatie-activitylog",
  "redhaven-tenant-spatie-medialibrary",
  "redhaven-tenant-spatie-permission",
@@ -3478,11 +3468,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "redhaven-tenant-contract"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ab67cb7b62518562323995235bab227bd5f19d04f5e3d9f6308a163589ffb03c"
+dependencies = [
+ "inventory",
+ "tokio",
+]
+
+[[package]]
 name = "redhaven-tenant-spatie-activitylog"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "laravel-rust",
- "redhaven-tenant",
+ "redhaven-tenant-contract",
  "serde_json",
  "spatie-laravel-activitylog",
  "thiserror",
@@ -3490,10 +3490,10 @@ dependencies = [
 
 [[package]]
 name = "redhaven-tenant-spatie-medialibrary"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "laravel-rust",
- "redhaven-tenant",
+ "redhaven-tenant-contract",
  "serde_json",
  "spatie-laravel-medialibrary",
  "thiserror",
@@ -3501,20 +3501,20 @@ dependencies = [
 
 [[package]]
 name = "redhaven-tenant-spatie-permission"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "laravel-rust",
- "redhaven-tenant",
+ "redhaven-tenant-contract",
  "spatie-laravel-permission",
  "thiserror",
 ]
 
 [[package]]
 name = "redhaven-tenant-spatie-tags"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "laravel-rust",
- "redhaven-tenant",
+ "redhaven-tenant-contract",
  "serde_json",
  "spatie-laravel-tags",
  "thiserror",
@@ -3522,11 +3522,11 @@ dependencies = [
 
 [[package]]
 name = "redhaven-tenant-spatie-webhook-client"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-trait",
  "laravel-rust",
- "redhaven-tenant",
+ "redhaven-tenant-contract",
  "serde",
  "serde_json",
  "spatie-laravel-webhook-client",

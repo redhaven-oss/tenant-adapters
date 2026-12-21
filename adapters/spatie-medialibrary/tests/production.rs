@@ -6,11 +6,11 @@ mod common;
 
 use common::deployment::{Deployment, together};
 use common::{add, exists, media_library, names, row, rows, tenant};
-use redhaven_tenant::Current;
+use redhaven_tenant_contract::Current;
 
 /// Adds the file `name` to the article `1` in `scope`, on a connection of the pool.
 async fn add_in(scope: Current, name: String) -> spatie_medialibrary::Result<String> {
-    redhaven_tenant::enter(scope, async move {
+    redhaven_tenant_contract::enter(scope, async move {
         let media = add(1, &name).await?;
         Ok(media.original_path)
     })
@@ -57,7 +57,7 @@ async fn writers_in_many_tenants_each_add_a_file_of_their_own() {
         expected.extend(ids.map(|id| row(id, &format!("{id}.txt"))));
         assert_eq!(rows().await?, expected);
         for id in ids {
-            let seen = redhaven_tenant::enter(tenant(id), names(1)).await?;
+            let seen = redhaven_tenant_contract::enter(tenant(id), names(1)).await?;
             assert_eq!(seen, [format!("{id}.txt")]);
         }
         Ok(())
@@ -69,12 +69,12 @@ async fn writers_in_many_tenants_each_add_a_file_of_their_own() {
 async fn a_committed_media_item_of_a_tenant_is_never_seen_on_the_connections_of_another() {
     let deployment = Deployment::new("committed");
     Box::pin(deployment.run(deployment.configure().create(), async || {
-        let id = redhaven_tenant::enter(tenant("acme"), add(1, "acme.txt"))
+        let id = redhaven_tenant_contract::enter(tenant("acme"), add(1, "acme.txt"))
             .await?
             .id;
 
         let work = ["acme", "globex", "acme", "globex"].map(|scope| {
-            redhaven_tenant::enter(tenant(scope), async move {
+            redhaven_tenant_contract::enter(tenant(scope), async move {
                 let library = media_library().await?;
                 Ok::<_, spatie_medialibrary::Error>((
                     names(1).await?,
@@ -99,11 +99,11 @@ async fn a_committed_media_item_of_a_tenant_is_never_seen_on_the_connections_of_
 async fn two_saves_of_one_revision_of_a_tenant_s_media_item_save_once() {
     let deployment = Deployment::new("saves");
     Box::pin(deployment.run(deployment.configure().create(), async || {
-        let media = redhaven_tenant::enter(tenant("acme"), add(1, "acme.txt")).await?;
+        let media = redhaven_tenant_contract::enter(tenant("acme"), add(1, "acme.txt")).await?;
 
         let work = ["first", "second", "third", "fourth"].map(|name| {
             let mut media = media.clone();
-            redhaven_tenant::enter(tenant("acme"), async move {
+            redhaven_tenant_contract::enter(tenant("acme"), async move {
                 media.name = name.to_owned();
                 media_library().await?.save(&mut media).await
             })
@@ -117,7 +117,7 @@ async fn two_saves_of_one_revision_of_a_tenant_s_media_item_save_once() {
                 "{error}"
             );
         }
-        let saved = redhaven_tenant::enter(tenant("acme"), async {
+        let saved = redhaven_tenant_contract::enter(tenant("acme"), async {
             media_library().await?.find(media.id).await
         })
         .await?;

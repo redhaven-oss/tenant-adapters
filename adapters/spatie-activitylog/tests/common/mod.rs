@@ -11,7 +11,7 @@ use laravel::event::Dispatcher;
 use laravel::foundation::ApplicationBuilder;
 use laravel::model::model;
 use laravel::testing::prelude::*;
-use redhaven_tenant::{Current, Id};
+use redhaven_tenant_contract::{Current, Id};
 use redhaven_tenant_spatie_activitylog::{TenantActivity, TenantActivityQuery};
 use spatie_activitylog::{Activity, ActivityModel, LogOptions, ModelActivityLog, ModelRef};
 

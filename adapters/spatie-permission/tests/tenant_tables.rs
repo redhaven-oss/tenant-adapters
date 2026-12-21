@@ -66,7 +66,8 @@ async fn tables() -> laravel::Result<Vec<(String, String)>> {
 /// How the rows of `table` go: `tenant table` when the crate declares it and it has its column,
 /// `with <table>` for each tenant table whose deletes cascade to it, or `stays`.
 async fn going(table: &str) -> laravel::Result<String> {
-    let declared = redhaven_tenant::tenant_tables().find(|declared| declared.table() == table);
+    let declared =
+        redhaven_tenant_contract::tenant_tables().find(|declared| declared.table() == table);
     if let Some(declared) = declared {
         let columns: Vec<(String,)> = db::default_connection()?
             .query(db::AssertSqlSafe(format!(
@@ -100,8 +101,8 @@ async fn going(table: &str) -> laravel::Result<String> {
             let required = notnull
                 .iter()
                 .any(|(name, set)| name == column && *set == 1);
-            let declared =
-                redhaven_tenant::tenant_tables().any(|declared| declared.table() == parent);
+            let declared = redhaven_tenant_contract::tenant_tables()
+                .any(|declared| declared.table() == parent);
             declared && required && on_delete == "CASCADE"
         })
         .map(|(parent, _, _)| format!("with {parent}"))

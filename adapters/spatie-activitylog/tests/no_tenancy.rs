@@ -11,7 +11,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::time::SignedDuration;
-use redhaven_tenant::Current;
+use redhaven_tenant_contract::Current;
 use redhaven_tenant_spatie_activitylog::{TenantActivity, TenantActivityQuery};
 use spatie_activitylog::{Activity, ActivityQuery, ActivityRecord, ModelActivityLog};
 
@@ -19,11 +19,11 @@ laravel::db::migrations!(fn spatie_migrations = "tests/spatie_migrations");
 
 #[test]
 fn the_program_has_no_tenancy_package_and_still_names_the_tenant_tables() {
-    let tables: Vec<_> = redhaven_tenant::tenant_tables()
+    let tables: Vec<_> = redhaven_tenant_contract::tenant_tables()
         .map(|table| (table.table(), table.column()))
         .collect();
 
-    assert!(redhaven_tenant::tenancy().is_none());
+    assert!(redhaven_tenant_contract::tenancy().is_none());
     assert_eq!(tables, [("activity_log", "tenant_id")]);
 }
 
@@ -34,7 +34,7 @@ async fn without_a_tenancy_package_only_work_in_a_tenant_has_a_tenant() -> larav
         (Current::Central, "central"),
         (Current::Outside, "outside"),
     ] {
-        redhaven_tenant::enter(scope, log(1, description)).await?;
+        redhaven_tenant_contract::enter(scope, log(1, description)).await?;
     }
 
     assert_eq!(
@@ -42,9 +42,9 @@ async fn without_a_tenancy_package_only_work_in_a_tenant_has_a_tenant() -> larav
         [row("", "central"), row("", "outside"), row("acme", "acme")]
     );
     let seen = [
-        redhaven_tenant::enter(tenant("acme"), descriptions()).await?,
-        redhaven_tenant::enter(Current::Central, descriptions()).await?,
-        redhaven_tenant::enter(Current::Outside, descriptions()).await?,
+        redhaven_tenant_contract::enter(tenant("acme"), descriptions()).await?,
+        redhaven_tenant_contract::enter(Current::Central, descriptions()).await?,
+        redhaven_tenant_contract::enter(Current::Outside, descriptions()).await?,
     ];
     let none = vec!["central".to_owned(), "outside".to_owned()];
     assert_eq!(seen, [vec!["acme".to_owned()], none.clone(), none]);
@@ -55,7 +55,7 @@ async fn without_a_tenancy_package_only_work_in_a_tenant_has_a_tenant() -> larav
 async fn without_a_tenancy_package_a_tenant_s_id_still_has_1_to_63_characters()
 -> laravel::Result<()> {
     for (id, length) in [(String::new(), 0), ("a".repeat(64), 64)] {
-        let error = redhaven_tenant::enter(tenant(&id), log(1, "invalid"))
+        let error = redhaven_tenant_contract::enter(tenant(&id), log(1, "invalid"))
             .await
             .expect_err("the ID is invalid");
         assert!(
@@ -277,7 +277,7 @@ async fn run<M: Reads>(
 ) -> Vec<String> {
     let deployment = Deployment::new(name);
     Box::pin(deployment.run(app(&deployment), async || {
-        let seen = Box::pin(redhaven_tenant::enter(scope, script::<M>())).await?;
+        let seen = Box::pin(redhaven_tenant_contract::enter(scope, script::<M>())).await?;
         if M::TENANTS {
             let tenants: Vec<String> = db::table("activity_log")
                 .select(["tenant_id"])

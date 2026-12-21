@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use laravel::config::Config;
 use laravel::context::Context;
-use redhaven_tenant::{Current, Id, TenantTable};
+use redhaven_tenant_contract::{Current, Id, TenantTable};
 
 use crate::error::Error;
 
@@ -24,16 +24,16 @@ const _: () = assert!(align_of::<Config>() > ANSWER && OLD_TENANTRY.len() < ANSW
 static LAST_CHECKED: AtomicUsize = AtomicUsize::new(0);
 static LAST_CONFIG: Mutex<Option<Arc<Config>>> = Mutex::new(None);
 
-redhaven_tenant::tenant_table!(TenantTable::new(MEDIA, COLUMN));
-redhaven_tenant::tenant_table!(TenantTable::new(UPLOADS, COLUMN));
+redhaven_tenant_contract::tenant_table!(TenantTable::new(MEDIA, COLUMN));
+redhaven_tenant_contract::tenant_table!(TenantTable::new(UPLOADS, COLUMN));
 
 pub(crate) struct Tenant(Option<Id>);
 
 impl Tenant {
     pub(crate) fn of_the_work() -> Result<Self, Error> {
-        let tenancy = redhaven_tenant::tenancy().is_some();
+        let tenancy = redhaven_tenant_contract::tenancy().is_some();
         refuse_old_tenantry(tenancy, old_tenantry)?;
-        tenant_of(redhaven_tenant::current(), tenancy)
+        tenant_of(redhaven_tenant_contract::current(), tenancy)
     }
 
     pub(crate) fn as_str(&self) -> &str {

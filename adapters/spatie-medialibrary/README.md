@@ -2,7 +2,7 @@
 
 Tenants for [`spatie-laravel-medialibrary`](https://crates.io/crates/spatie-laravel-medialibrary), Spatie's port of laravel-medialibrary to Laravel Rust.
 
-Each tenant has its own media: its rows and its files. A tenancy package says which tenant the work is for, through [`redhaven-tenant`](https://crates.io/crates/redhaven-tenant), and this crate reads it. The application keeps Spatie's API: its `MediaLibrary`, its collections, its conversions, its uploads, and its events.
+Each tenant has its own media: its rows and its files. A tenancy package says which tenant the work is for, through [`redhaven-tenant-contract`](https://crates.io/crates/redhaven-tenant-contract), and this crate reads it. The application keeps Spatie's API: its `MediaLibrary`, its collections, its conversions, its uploads, and its events.
 
 ## How a tenant maps onto Spatie's tables and disks
 
@@ -84,7 +84,7 @@ library.conversion_job(|media_id, conversion| Convert {
 - Without a tenancy package: the media of no tenant. So a program without one works as it does with Spatie alone.
 - With a tenancy package, in no tenant and not in central: each read and each write fails with `Error::Outside`. A task from `tokio::spawn` starts there, and so does a queued job on a worker. Spawn the task with the tenancy package, as with `redhaven_tenantry::spawn`. Give the job its tenant, as with Tenantry's `in_tenant`.
 - A tenant's ID has 1 to 63 characters. Any other ID is `Error::InvalidTenant`. It names a directory, so an ID of `.` or `..`, or with `/`, `\`, or a control character, is `Error::UnsafeTenant`.
-- With the provider of Tenantry 0.12.0 or earlier, each read and each write fails with `Error::OldTenantry`. That Tenantry says nothing through `redhaven-tenant`.
+- With the provider of Tenantry 0.12.0 or earlier, each read and each write fails with `Error::OldTenantry`. That Tenantry says nothing through `redhaven-tenant-contract`.
 
 Each error comes back as the source of Spatie's `Error::Framework`. A media item read in one tenant reaches no row in another: `find`, `save`, and `delete_media` there find the other tenant's own item of that key, or none.
 
@@ -103,7 +103,7 @@ Each error comes back as the source of Spatie's `Error::Framework`. A media item
 
 ## Upstream limits
 
-What `spatie-laravel-medialibrary` 0.1.13 and `redhaven-tenant` 1 don't expose, and what the crate does in its place. The crate needs no change of Spatie's.
+What `spatie-laravel-medialibrary` 0.1.13 and `redhaven-tenant-contract` 1 don't expose, and what the crate does in its place. The crate needs no change of Spatie's.
 
 | What isn't exposed | What the crate does, and what it costs |
 | --- | --- |
@@ -114,8 +114,8 @@ What `spatie-laravel-medialibrary` 0.1.13 and `redhaven-tenant` 1 don't expose, 
 | `TemporaryUploadModel::upload_query` returns a `Builder`, not a `Result`. | A read of the uploads can't fail. Where the tenant is unknown, it finds no upload. |
 | The console commands take no tenant, and run outside one. | They can't clean, clear, or regenerate a tenant's media. |
 | After a failed add, Spatie deletes the file only when its `find` says the row is gone. | When the find fails, as on a dropped database, the file stays. |
-| `redhaven-tenant` names no directory of a tenant. | The crate uses Tenantry's, `tenants/` and the ID. |
-| `redhaven-tenant` doesn't say that a tenant was deleted. | Late work writes media of a deleted tenant, as in Limits. |
+| `redhaven-tenant-contract` names no directory of a tenant. | The crate uses Tenantry's, `tenants/` and the ID. |
+| `redhaven-tenant-contract` doesn't say that a tenant was deleted. | Late work writes media of a deleted tenant, as in Limits. |
 
 ## License
 

@@ -548,7 +548,7 @@ scenario!(work_in_the_process_of_the_delete, given: Given::Added, [(0, Op::Delet
 // database, Tenantry's `registry::run_as` doesn't need the tenant's row, so the add writes a row
 // and a file of the deleted tenant. With a database for each tenant, the add's write of the file
 // can come after Tenantry's delete of the tenant's directory: the disk has no transaction, and
-// Spatie's clean up can't read the dropped database. `redhaven-tenant` doesn't tell the crate that
+// Spatie's clean up can't read the dropped database. `redhaven-tenant-contract` doesn't tell the crate that
 // a tenant was deleted. The README says so in its limits.
 fault!(
     an_add_while_the_tenant_is_deleted,

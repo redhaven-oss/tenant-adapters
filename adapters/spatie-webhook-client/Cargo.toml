@@ -1,9 +1,9 @@
 [package]
 name = "redhaven-tenant-spatie-webhook-client"
-version = "0.1.0"
+version = "0.1.1"
 edition.workspace = true
 rust-version.workspace = true
-description = "Tenants for spatie-laravel-webhook-client: each tenant has its own webhook calls, through redhaven-tenant."
+description = "Tenants for spatie-laravel-webhook-client: each tenant has its own webhook calls, through redhaven-tenant-contract."
 license.workspace = true
 repository.workspace = true
 readme = "README.md"
@@ -30,7 +30,7 @@ exclude = [
 async-trait = "0.1"
 laravel-rust = { version = "0.4", default-features = false, features = ["database"] }
 # Which tenant the running work is for, from the application's tenancy package, if it has one.
-redhaven-tenant = "1"
+redhaven-tenant-contract = "1"
 # A call travels on the queue to its job, so it is `Serialize` and `Deserialize`.
 serde = { version = "1", features = ["derive"] }
 # The JSON of a call's error, as Spatie stores it.

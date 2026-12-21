@@ -27,16 +27,16 @@ pub enum Error {
         /// The number of characters of the tenant's ID.
         length: usize,
     },
-    /// The work is in a scope of `redhaven-tenant` that this version of the crate doesn't know. A
-    /// later 1.x release of `redhaven-tenant` can add one.
+    /// The work is in a scope of `redhaven-tenant-contract` that this version of the crate doesn't know. A
+    /// later 1.x release of `redhaven-tenant-contract` can add one.
     #[error(
-        "the work on the activity log is in a scope of `redhaven-tenant` that this version of \
+        "the work on the activity log is in a scope of `redhaven-tenant-contract` that this version of \
          `redhaven-tenant-spatie-activitylog` doesn't know; update \
          `redhaven-tenant-spatie-activitylog`"
     )]
     UnknownScope,
     /// The application has the provider of a Tenantry older than 0.12.1, which doesn't say through
-    /// `redhaven-tenant` which tenant the work is for. So the tenants would share each activity.
+    /// `redhaven-tenant-contract` which tenant the work is for. So the tenants would share each activity.
     ///
     /// The crate tells that Tenantry by the config section that its provider sets. The
     /// [crate docs](crate#tenantry-older-than-0121) say what it can't see.

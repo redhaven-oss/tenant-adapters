@@ -493,7 +493,7 @@ scenario!(work_in_the_process_of_the_delete, given: Given::Received, [(0, Op::De
 // A webhook whose request starts before the delete still stores its call. In one database,
 // Tenantry's `registry::run_as` doesn't need the tenant's row, so a store whose transaction
 // commits after Tenantry's remove writes a call of the deleted tenant. With a database for each
-// tenant, the dropped database takes the call with it. `redhaven-tenant` doesn't tell the crate
+// tenant, the dropped database takes the call with it. `redhaven-tenant-contract` doesn't tell the crate
 // that a tenant was deleted. The README says so in its limits.
 fault!(
     a_receive_while_the_tenant_is_deleted,

@@ -2,7 +2,7 @@
 
 Tenants for [`spatie-laravel-activitylog`](https://crates.io/crates/spatie-laravel-activitylog), Spatie's port of laravel-activitylog to Laravel Rust.
 
-Each tenant has its own activity log. A tenancy package says which tenant the work is for, through [`redhaven-tenant`](https://crates.io/crates/redhaven-tenant), and this crate reads it. The application keeps Spatie's API: its logger, its observers of model events, its options, and its hooks.
+Each tenant has its own activity log. A tenancy package says which tenant the work is for, through [`redhaven-tenant-contract`](https://crates.io/crates/redhaven-tenant-contract), and this crate reads it. The application keeps Spatie's API: its logger, its observers of model events, its options, and its hooks.
 
 ## How a tenant maps onto Spatie's table
 
@@ -74,7 +74,7 @@ impl Publish {
 - Without a tenancy package: the activities of no tenant. So a program without one works as it does with Spatie alone.
 - With a tenancy package, in no tenant and not in central: each log, read, and clean fails with `Error::Outside`. A task from `tokio::spawn` starts there, and so does a queued job on a worker, and the command `activitylog:clean`. Spawn the task with the tenancy package, as with `redhaven_tenantry::spawn`. Give the job its tenant, as with Tenantry's `in_tenant`.
 - A tenant's ID has 1 to 63 characters. Any other ID is `Error::InvalidTenant`.
-- With the provider of Tenantry 0.12.0 or earlier, each log, read, and clean fails with `Error::OldTenantry`. That Tenantry says nothing through `redhaven-tenant`.
+- With the provider of Tenantry 0.12.0 or earlier, each log, read, and clean fails with `Error::OldTenantry`. That Tenantry says nothing through `redhaven-tenant-contract`.
 
 Each error comes back as Spatie's `Error::Framework`, around a `laravel::Error` that holds it. An activity that names its own `tenant_id` in its extra columns fails with Spatie's `Error::ReservedColumn`.
 
@@ -90,7 +90,7 @@ Each error comes back as Spatie's `Error::Framework`, around a `laravel::Error` 
 
 ## Upstream limits
 
-What `spatie-laravel-activitylog` 0.2.6 and `redhaven-tenant` 1 don't expose, and what the crate does in its place. The crate needs no change of Spatie's.
+What `spatie-laravel-activitylog` 0.2.6 and `redhaven-tenant-contract` 1 don't expose, and what the crate does in its place. The crate needs no change of Spatie's.
 
 | What isn't exposed | What the crate does, and what it costs |
 | --- | --- |
@@ -99,7 +99,7 @@ What `spatie-laravel-activitylog` 0.2.6 and `redhaven-tenant` 1 don't expose, an
 | `ActivityDraft::values` is Spatie's own. | The crate's insert adds the tenant to the draft's extra columns, and calls Spatie's insert of `Activity`. |
 | The console command takes no tenant, and runs outside one. | It can't clean a tenant's activities. |
 | A buffer keeps no tenant with each draft. | A flush writes each activity in the tenant of the flush. |
-| `redhaven-tenant` doesn't say that a tenant was deleted. | Late work writes activities of a deleted tenant, as in Limits. |
+| `redhaven-tenant-contract` doesn't say that a tenant was deleted. | Late work writes activities of a deleted tenant, as in Limits. |
 
 ## License
 

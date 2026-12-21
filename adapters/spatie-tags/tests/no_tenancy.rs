@@ -9,7 +9,7 @@ use laravel::db::{self, Builder};
 use laravel::foundation::ApplicationBuilder;
 use laravel::model::Model;
 use laravel::testing::prelude::*;
-use redhaven_tenant::Current;
+use redhaven_tenant_contract::Current;
 use redhaven_tenant_spatie_tags::{TenantTag, TenantTagQuery, TenantTaggable};
 use spatie_tags::{Tag, TagModel, TagQuery, Taggable, Tags};
 
@@ -18,11 +18,11 @@ laravel::db::migrations!(fn spatie_alone = "tests/spatie_alone");
 
 #[test]
 fn the_program_has_no_tenancy_package_and_still_names_the_tenant_tables() {
-    let tables: Vec<_> = redhaven_tenant::tenant_tables()
+    let tables: Vec<_> = redhaven_tenant_contract::tenant_tables()
         .map(|table| (table.table(), table.column()))
         .collect();
 
-    assert!(redhaven_tenant::tenancy().is_none());
+    assert!(redhaven_tenant_contract::tenancy().is_none());
     assert_eq!(tables, [("tags", "tenant_id")]);
 }
 
@@ -33,7 +33,7 @@ async fn without_a_tenancy_package_only_work_in_a_tenant_has_a_tenant() -> larav
         (Current::Central, "central"),
         (Current::Outside, "outside"),
     ] {
-        redhaven_tenant::enter(scope, tag(name)).await?;
+        redhaven_tenant_contract::enter(scope, tag(name)).await?;
     }
 
     assert_eq!(
@@ -42,9 +42,9 @@ async fn without_a_tenancy_package_only_work_in_a_tenant_has_a_tenant() -> larav
     );
     let read = || async { Tags::<TenantTag>::ordered().get().await };
     let seen = [
-        names(&redhaven_tenant::enter(tenant("acme"), read()).await?),
-        names(&redhaven_tenant::enter(Current::Central, read()).await?),
-        names(&redhaven_tenant::enter(Current::Outside, read()).await?),
+        names(&redhaven_tenant_contract::enter(tenant("acme"), read()).await?),
+        names(&redhaven_tenant_contract::enter(Current::Central, read()).await?),
+        names(&redhaven_tenant_contract::enter(Current::Outside, read()).await?),
     ];
     let none = vec!["central".to_owned(), "outside".to_owned()];
     assert_eq!(seen, [vec!["acme".to_owned()], none.clone(), none]);
@@ -55,7 +55,7 @@ async fn without_a_tenancy_package_only_work_in_a_tenant_has_a_tenant() -> larav
 async fn without_a_tenancy_package_a_tenant_s_id_still_has_1_to_63_characters()
 -> laravel::Result<()> {
     for (id, length) in [(String::new(), 0), ("a".repeat(64), 64)] {
-        let error = redhaven_tenant::enter(tenant(&id), tag("invalid"))
+        let error = redhaven_tenant_contract::enter(tenant(&id), tag("invalid"))
             .await
             .expect_err("the ID is invalid");
         assert!(
@@ -370,7 +370,7 @@ async fn run<K: Kit>(
 ) -> Vec<String> {
     let deployment = Deployment::new(name);
     Box::pin(deployment.run(app(&deployment), async || {
-        let seen = Box::pin(redhaven_tenant::enter(scope, script::<K>())).await?;
+        let seen = Box::pin(redhaven_tenant_contract::enter(scope, script::<K>())).await?;
         if K::TENANTS {
             let tenants: Vec<String> = db::table("tags").select(["tenant_id"]).get().await?;
             assert!(tenants.iter().all(String::is_empty), "{tenants:?}");

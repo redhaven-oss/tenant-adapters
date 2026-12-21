@@ -1,8 +1,8 @@
 # tenant-adapters
 
-Adapters that make Laravel Rust packages tenant-aware, through [`redhaven-tenant`](https://crates.io/crates/redhaven-tenant).
+Adapters that make Laravel Rust packages tenant-aware, through [`redhaven-tenant-contract`](https://crates.io/crates/redhaven-tenant-contract).
 
-Each adapter is a crate of its own, with its own version, published to crates.io. It reads the work's tenant from `redhaven-tenant`, so it works with any tenancy package that speaks it, such as [Tenantry](https://crates.io/crates/redhaven-tenantry). A program without a tenancy package works as it does with the package alone.
+Each adapter is a crate of its own, with its own version, published to crates.io. It reads the work's tenant from `redhaven-tenant-contract`, so it works with any tenancy package that speaks it, such as [Tenantry](https://crates.io/crates/redhaven-tenantry). A program without a tenancy package works as it does with the package alone.
 
 | Crate | Adapts | Folder |
 | --- | --- | --- |

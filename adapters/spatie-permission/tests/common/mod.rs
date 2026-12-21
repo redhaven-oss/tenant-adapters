@@ -11,7 +11,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::hash::PasswordHash;
 use laravel::model::model;
 use laravel::testing::prelude::*;
-use redhaven_tenant::{Current, Id};
+use redhaven_tenant_contract::{Current, Id};
 use redhaven_tenant_spatie_permission::{TenantRole, TenantTeamRole};
 use spatie_permission::{Registrar, RoleModel, Subject};
 

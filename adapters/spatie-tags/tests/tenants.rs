@@ -1,5 +1,5 @@
 //! A program with a tenancy package: this test binary submits a `Tenancy`, and enters each scope
-//! itself, as a tenancy package does. `redhaven_tenant::tenancy()` is the same in each test of a
+//! itself, as a tenancy package does. `redhaven_tenant_contract::tenancy()` is the same in each test of a
 //! binary, so the tests of a program without one are in other files.
 
 mod common;
@@ -7,25 +7,25 @@ mod common;
 use common::*;
 use laravel::db;
 use laravel::model::update;
-use redhaven_tenant::{Current, Tenancy};
+use redhaven_tenant_contract::{Current, Tenancy};
 use redhaven_tenant_spatie_tags::{HasTenantTags, TenantTag, TenantTagQuery, TenantTags};
 use spatie_tags::spatie_translatable::{HasTranslations, Translatable, json};
 use spatie_tags::{TagModel, TagQuery, Taggable, Tags};
 
-redhaven_tenant::tenancy!(Tenancy::new("tenant-adapters-tests"));
+redhaven_tenant_contract::tenancy!(Tenancy::new("tenant-adapters-tests"));
 
 /// Runs `work` in the tenant `id`.
 async fn in_tenant<T>(
     id: &str,
     work: impl Future<Output = laravel::Result<T>>,
 ) -> laravel::Result<T> {
-    redhaven_tenant::enter(tenant(id), work).await
+    redhaven_tenant_contract::enter(tenant(id), work).await
 }
 
 /// Deletes the rows of the tenant `id` from each tenant table, as a tenancy package does on
 /// `tenants::delete`.
 async fn delete_tenant(id: &str) -> laravel::Result<()> {
-    for table in redhaven_tenant::tenant_tables() {
+    for table in redhaven_tenant_contract::tenant_tables() {
         db::table(table.table())
             .filter(db::col(table.column()).eq(id))
             .delete()
@@ -65,7 +65,7 @@ fn texts(texts: &[&str]) -> Vec<String> {
 
 #[test]
 fn the_tenancy_package_finds_the_tags_and_their_tenant_column() {
-    let tables: Vec<_> = redhaven_tenant::tenant_tables()
+    let tables: Vec<_> = redhaven_tenant_contract::tenant_tables()
         .map(|table| (table.table(), table.column()))
         .collect();
 
@@ -123,11 +123,11 @@ async fn each_tenant_s_tags_have_an_order_of_their_own() -> laravel::Result<()> 
 
 #[laravel::test(app = common::create)]
 async fn central_has_the_tags_of_no_tenant() -> laravel::Result<()> {
-    redhaven_tenant::enter(Current::Central, tag("platform")).await?;
+    redhaven_tenant_contract::enter(Current::Central, tag("platform")).await?;
     in_tenant("acme", tag("acme")).await?;
 
     assert_eq!(rows().await?, [row("", "platform"), row("acme", "acme")]);
-    let central = redhaven_tenant::enter(Current::Central, async {
+    let central = redhaven_tenant_contract::enter(Current::Central, async {
         Tags::<TenantTag>::ordered().get().await
     })
     .await?;
@@ -141,15 +141,22 @@ async fn outside_every_scope_each_write_is_refused_and_each_read_finds_nothing()
     let acme = in_tenant("acme", tag("acme")).await?;
     let post = post("one").await?;
 
-    let create = redhaven_tenant::enter(Current::Outside, tags().find_or_create("new", None)).await;
-    let types = redhaven_tenant::enter(Current::Outside, TenantTag::types()).await;
-    let order = redhaven_tenant::enter(Current::Outside, TenantTag::set_order(&[acme.id])).await;
-    let attach =
-        redhaven_tenant::enter(Current::Outside, post.tenant_taggable().attach(&[acme.id])).await;
+    let create =
+        redhaven_tenant_contract::enter(Current::Outside, tags().find_or_create("new", None)).await;
+    let types = redhaven_tenant_contract::enter(Current::Outside, TenantTag::types()).await;
+    let order =
+        redhaven_tenant_contract::enter(Current::Outside, TenantTag::set_order(&[acme.id])).await;
+    let attach = redhaven_tenant_contract::enter(
+        Current::Outside,
+        post.tenant_taggable().attach(&[acme.id]),
+    )
+    .await;
     let has =
-        redhaven_tenant::enter(Current::Outside, post.tenant_taggable().has_tag(acme.id)).await;
+        redhaven_tenant_contract::enter(Current::Outside, post.tenant_taggable().has_tag(acme.id))
+            .await;
     let detach =
-        redhaven_tenant::enter(Current::Outside, post.tenant_taggable().detach_all()).await;
+        redhaven_tenant_contract::enter(Current::Outside, post.tenant_taggable().detach_all())
+            .await;
 
     assert!(is_outside(&create.expect_err("a create is refused")));
     assert!(is_outside(&types.expect_err("a list of types is refused")));
@@ -157,9 +164,10 @@ async fn outside_every_scope_each_write_is_refused_and_each_read_finds_nothing()
     assert!(is_outside(&attach.expect_err("an attach is refused")));
     assert!(is_outside(&has.expect_err("a check is refused")));
     assert!(is_outside(&detach.expect_err("a detach is refused")));
-    let found = redhaven_tenant::enter(Current::Outside, tags().find("acme", None)).await?;
+    let found =
+        redhaven_tenant_contract::enter(Current::Outside, tags().find("acme", None)).await?;
     assert!(found.is_none());
-    let listed = redhaven_tenant::enter(Current::Outside, async {
+    let listed = redhaven_tenant_contract::enter(Current::Outside, async {
         Tags::<TenantTag>::ordered().get().await
     })
     .await?;

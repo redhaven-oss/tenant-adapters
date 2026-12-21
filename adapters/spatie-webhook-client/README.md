@@ -2,7 +2,7 @@
 
 Tenants for [`spatie-laravel-webhook-client`](https://crates.io/crates/spatie-laravel-webhook-client), Spatie's port of laravel-webhook-client to Laravel Rust.
 
-Each tenant has its own webhook calls. A tenancy package says which tenant the work is for, through [`redhaven-tenant`](https://crates.io/crates/redhaven-tenant), and this crate reads it. The application keeps Spatie's API: its `WebhookProcessor`, its validators, profiles, and responses, and its `QueuedJob`.
+Each tenant has its own webhook calls. A tenancy package says which tenant the work is for, through [`redhaven-tenant-contract`](https://crates.io/crates/redhaven-tenant-contract), and this crate reads it. The application keeps Spatie's API: its `WebhookProcessor`, its validators, profiles, and responses, and its `QueuedJob`.
 
 ## How a tenant maps onto Spatie's table
 
@@ -82,7 +82,7 @@ The route of the webhook is a route of the tenant's domain, or of central's. A s
 - Without a tenancy package: the calls of no tenant. So a program without one works as it does with Spatie alone.
 - With a tenancy package, in no tenant and not in central: each call of the crate fails with `Error::Outside`, and the processor stores no call. A task from `tokio::spawn` starts there, and so does a queued job on a worker. Spawn the task with the tenancy package, as with `redhaven_tenantry::spawn`. Give the job its tenant, as with Tenantry's `in_tenant`.
 - A tenant's ID has 1 to 63 characters. Any other ID is `Error::InvalidTenant`.
-- With the provider of Tenantry 0.12.0 or earlier, each call of the crate fails with `Error::OldTenantry`. That Tenantry says nothing through `redhaven-tenant`.
+- With the provider of Tenantry 0.12.0 or earlier, each call of the crate fails with `Error::OldTenantry`. That Tenantry says nothing through `redhaven-tenant-contract`.
 - The model's errors reach Spatie's processor as its `Error::Framework`, which holds the crate's `Error`.
 
 ## Limits
@@ -97,7 +97,7 @@ The route of the webhook is a route of the tenant's domain, or of central's. A s
 
 ## Upstream limits
 
-What `spatie-laravel-webhook-client` 0.1.9 and `redhaven-tenant` 1 don't expose, and what the crate does in its place. The crate needs no change of Spatie's.
+What `spatie-laravel-webhook-client` 0.1.9 and `redhaven-tenant-contract` 1 don't expose, and what the crate does in its place. The crate needs no change of Spatie's.
 
 | What isn't exposed | What the crate does, and what it costs |
 | --- | --- |
@@ -105,7 +105,7 @@ What `spatie-laravel-webhook-client` 0.1.9 and `redhaven-tenant` 1 don't expose,
 | `WebhookCall::find` and `WebhookCall::prune` read and delete the table with no hook. | `TenantWebhookCall::find` and `TenantWebhookCall::prune` do the same in the tenant. Spatie's stay as they are. |
 | `webhook-client:prune` runs in no tenant. | The application prunes in each tenant, as in Limits. |
 | `QueuedJob` carries no tenant. | The application's factory carries it, as in Set up. |
-| `redhaven-tenant` doesn't say that a tenant was deleted. | Late work stores calls of a deleted tenant, as in Limits. |
+| `redhaven-tenant-contract` doesn't say that a tenant was deleted. | Late work stores calls of a deleted tenant, as in Limits. |
 
 ## License
 

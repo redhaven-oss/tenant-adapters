@@ -487,7 +487,7 @@ scenario!(work_in_the_process_of_the_delete, given: Given::Logged, [(0, Op::Dele
 // database, Tenantry's `registry::run_as` doesn't need the tenant's row, so a log writes an activity
 // of the deleted tenant, and so does a write whose transaction commits after Tenantry's remove.
 // With a database for each tenant, the dropped database takes the activity with it.
-// `redhaven-tenant` doesn't tell the crate that a tenant was deleted. The README says so in its
+// `redhaven-tenant-contract` doesn't tell the crate that a tenant was deleted. The README says so in its
 // limits.
 fault!(
     a_log_while_the_tenant_is_deleted,

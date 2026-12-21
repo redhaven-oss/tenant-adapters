@@ -24,7 +24,7 @@ redhaven-tenant-spatie-medialibrary = { path = "../adapters/spatie-medialibrary"
 redhaven-tenant-spatie-permission = { path = "../adapters/spatie-permission" }
 redhaven-tenant-spatie-tags = { path = "../adapters/spatie-tags" }
 redhaven-tenant-spatie-webhook-client = { path = "../adapters/spatie-webhook-client" }
-redhaven-tenantry = "0.13.0"
+redhaven-tenantry = "0.13.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 spatie-laravel-activitylog = "0.2.6"

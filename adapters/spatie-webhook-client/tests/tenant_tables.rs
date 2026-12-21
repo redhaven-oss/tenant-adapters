@@ -79,7 +79,7 @@ async fn names() -> laravel::Result<Vec<String>> {
 /// an index starts with it. Else what it lacks.
 async fn going(table: &str) -> laravel::Result<String> {
     let Some(declared) =
-        redhaven_tenant::tenant_tables().find(|declared| declared.table() == table)
+        redhaven_tenant_contract::tenant_tables().find(|declared| declared.table() == table)
     else {
         return Ok("stays".to_owned());
     };

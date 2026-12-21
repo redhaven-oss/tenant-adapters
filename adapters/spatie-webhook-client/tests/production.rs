@@ -7,7 +7,7 @@ mod common;
 use common::deployment::{Deployment, together};
 use common::{count, event, receive, row, rows, tenant};
 use laravel::db;
-use redhaven_tenant::Current;
+use redhaven_tenant_contract::Current;
 use redhaven_tenant_spatie_webhook_client::TenantWebhookCall;
 
 /// Receives the webhook `event` in `scope`, on a connection of the pool.
@@ -15,12 +15,12 @@ async fn receive_in(
     scope: Current,
     event: String,
 ) -> Result<TenantWebhookCall, spatie_laravel_webhook_client::Error> {
-    redhaven_tenant::enter(scope, async move { receive(&event).await }).await
+    redhaven_tenant_contract::enter(scope, async move { receive(&event).await }).await
 }
 
 /// The event of the call `id`, as `find` reads it in `scope`.
 async fn found_in(scope: Current, id: i64) -> laravel::Result<Option<String>> {
-    let found = redhaven_tenant::enter(scope, TenantWebhookCall::find(id)).await?;
+    let found = redhaven_tenant_contract::enter(scope, TenantWebhookCall::find(id)).await?;
     Ok(found.map(|found| event(&found.call).to_owned()))
 }
 
@@ -92,7 +92,7 @@ async fn a_call_stored_in_a_transaction_commits_and_rolls_back_with_it() {
             .into_iter()
             .enumerate()
             .map(|(n, id)| {
-                redhaven_tenant::enter(tenant(id), async move {
+                redhaven_tenant_contract::enter(tenant(id), async move {
                     db::default_connection()?
                         .transaction(async |_| {
                             receive(id).await?;

@@ -1,23 +1,23 @@
 //! A program with a tenancy package: this test binary submits a `Tenancy`, and enters each scope
-//! itself, as a tenancy package does. `redhaven_tenant::tenancy()` is the same in each test of a
+//! itself, as a tenancy package does. `redhaven_tenant_contract::tenancy()` is the same in each test of a
 //! binary, so the tests of a program without one are in other files.
 
 mod common;
 
 use common::*;
 use laravel::db;
-use redhaven_tenant::{Current, Tenancy};
+use redhaven_tenant_contract::{Current, Tenancy};
 use redhaven_tenant_spatie_permission::{
     Error, HasTenantRoles, TenantPermission, TenantRole, TenantTeamRole, delete_model_assignments,
 };
 use spatie_permission::{GrantModel, PermissionAttached, PermissionModel, RoleModel};
 
-redhaven_tenant::tenancy!(Tenancy::new("tenant-adapters-tests"));
+redhaven_tenant_contract::tenancy!(Tenancy::new("tenant-adapters-tests"));
 
 /// Gives the account `1` the role `name`, which has the permission `edit articles`, with the work
 /// in `scope`.
 async fn grant_in(scope: Current, name: &str) -> laravel::Result<()> {
-    redhaven_tenant::enter(scope, async {
+    redhaven_tenant_contract::enter(scope, async {
         let registrar = registrar::<TenantRole>().await?;
         let permission = registrar
             .find_or_create_permission("edit articles", "web")
@@ -36,7 +36,7 @@ async fn grant_in(scope: Current, name: &str) -> laravel::Result<()> {
 /// What the account `1` has, with the work in `scope`: its role names, and whether it may edit
 /// articles.
 async fn seen_in(scope: Current) -> laravel::Result<(Vec<String>, bool)> {
-    redhaven_tenant::enter(scope, async {
+    redhaven_tenant_contract::enter(scope, async {
         let registrar = registrar::<TenantRole>().await?;
         let user = registrar.user(account(1))?;
         Ok((
@@ -50,7 +50,7 @@ async fn seen_in(scope: Current) -> laravel::Result<(Vec<String>, bool)> {
 /// Deletes the rows of the tenant `id` from each tenant table, as a tenancy package does on
 /// `tenants::delete`.
 async fn delete_tenant(id: &str) -> laravel::Result<()> {
-    for table in redhaven_tenant::tenant_tables() {
+    for table in redhaven_tenant_contract::tenant_tables() {
         db::table(table.table())
             .filter(db::col(table.column()).eq(id))
             .delete()
@@ -65,7 +65,7 @@ fn none() -> (Vec<String>, bool) {
 
 #[test]
 fn the_tenancy_package_finds_roles_and_permissions_and_their_tenant_column() {
-    let mut tables: Vec<_> = redhaven_tenant::tenant_tables()
+    let mut tables: Vec<_> = redhaven_tenant_contract::tenant_tables()
         .map(|table| (table.table(), table.column()))
         .collect();
     tables.sort_unstable();
@@ -75,7 +75,7 @@ fn the_tenancy_package_finds_roles_and_permissions_and_their_tenant_column() {
         [("permissions", "tenant_id"), ("roles", "tenant_id")]
     );
     assert_eq!(
-        redhaven_tenant::tenancy().map(Tenancy::name),
+        redhaven_tenant_contract::tenancy().map(Tenancy::name),
         Some("tenant-adapters-tests")
     );
 }
@@ -107,7 +107,7 @@ async fn a_tenant_never_sees_the_roles_and_permissions_of_another() -> laravel::
 
     assert_eq!(seen_in(tenant("globex")).await?, none());
     assert_eq!(seen_in(Current::Central).await?, none());
-    let found = redhaven_tenant::enter(tenant("globex"), async {
+    let found = redhaven_tenant_contract::enter(tenant("globex"), async {
         let registrar = registrar::<TenantRole>().await?;
         let user = registrar.user(account(1))?;
         Ok::<_, laravel::Error>([
@@ -134,7 +134,7 @@ async fn a_tenant_never_sees_the_roles_and_permissions_of_another() -> laravel::
 #[laravel::test(app = common::create)]
 async fn a_tenant_never_reaches_a_role_or_permission_of_another_by_its_key() -> laravel::Result<()>
 {
-    let (role, permission) = redhaven_tenant::enter(tenant("acme"), async {
+    let (role, permission) = redhaven_tenant_contract::enter(tenant("acme"), async {
         let registrar = registrar::<TenantRole>().await?;
         let role = registrar.create_role("admin", "web", None).await?;
         let permission = registrar.create_permission("edit articles", "web").await?;
@@ -142,7 +142,7 @@ async fn a_tenant_never_reaches_a_role_or_permission_of_another_by_its_key() -> 
     })
     .await?;
 
-    let refused = redhaven_tenant::enter(tenant("globex"), async {
+    let refused = redhaven_tenant_contract::enter(tenant("globex"), async {
         let registrar = registrar::<TenantRole>().await?;
         let user = registrar.user(account(1))?;
         Ok::<_, laravel::Error>([
@@ -156,7 +156,7 @@ async fn a_tenant_never_reaches_a_role_or_permission_of_another_by_its_key() -> 
         ])
     })
     .await?;
-    let deleted = redhaven_tenant::enter(tenant("globex"), async {
+    let deleted = redhaven_tenant_contract::enter(tenant("globex"), async {
         let registrar = registrar::<TenantRole>().await?;
         registrar.delete_role(&role).await?;
         registrar.delete_permission(&permission).await
@@ -175,7 +175,7 @@ async fn a_tenant_never_reaches_a_role_or_permission_of_another_by_its_key() -> 
 
 #[laravel::test(app = common::create)]
 async fn a_role_that_one_tenant_read_has_no_key_in_another() -> laravel::Result<()> {
-    let role = redhaven_tenant::enter(tenant("acme"), async {
+    let role = redhaven_tenant_contract::enter(tenant("acme"), async {
         registrar::<TenantRole>()
             .await?
             .create_role("admin", "web", None)
@@ -183,11 +183,12 @@ async fn a_role_that_one_tenant_read_has_no_key_in_another() -> laravel::Result<
     })
     .await?;
     let (in_acme, in_globex, in_central) = (
-        redhaven_tenant::enter(tenant("acme"), async { role.grant_key() }).await,
-        redhaven_tenant::enter(tenant("globex"), async { role.grant_key() }).await,
-        redhaven_tenant::enter(Current::Central, async { role.grant_key() }).await,
+        redhaven_tenant_contract::enter(tenant("acme"), async { role.grant_key() }).await,
+        redhaven_tenant_contract::enter(tenant("globex"), async { role.grant_key() }).await,
+        redhaven_tenant_contract::enter(Current::Central, async { role.grant_key() }).await,
     );
-    let outside = redhaven_tenant::enter(Current::Outside, async { role.grant_key() }).await;
+    let outside =
+        redhaven_tenant_contract::enter(Current::Outside, async { role.grant_key() }).await;
 
     assert_eq!(in_acme, role.id);
     for key in [in_globex, in_central, outside] {
@@ -234,7 +235,8 @@ async fn with_a_tenancy_package_work_outside_every_scope_is_refused_and_sees_not
             user.can("edit articles").await?,
         ))
     };
-    let (role, permission, names, can) = redhaven_tenant::enter(Current::Outside, work).await?;
+    let (role, permission, names, can) =
+        redhaven_tenant_contract::enter(Current::Outside, work).await?;
 
     for error in [role, permission] {
         let error = error.expect("the create is refused");
@@ -251,7 +253,7 @@ async fn a_tenant_s_id_has_1_to_63_characters() -> laravel::Result<()> {
     grant_in(tenant(&longest), "admin").await?;
 
     for (id, length) in [(String::new(), 0), ("a".repeat(64), 64)] {
-        let created = redhaven_tenant::enter(tenant(&id), async {
+        let created = redhaven_tenant_contract::enter(tenant(&id), async {
             registrar::<TenantRole>()
                 .await?
                 .create_role("admin", "web", None)
@@ -279,7 +281,7 @@ async fn deleting_a_tenant_s_rows_removes_its_assignments_and_keeps_the_others()
     grant_in(Current::Central, "operator").await?;
     grant_in(tenant("acme"), "admin").await?;
     grant_in(tenant("globex"), "admin").await?;
-    redhaven_tenant::enter(tenant("acme"), async {
+    redhaven_tenant_contract::enter(tenant("acme"), async {
         registrar::<TenantRole>()
             .await?
             .user(account(2))?
@@ -312,7 +314,7 @@ async fn deleting_a_tenant_s_rows_removes_its_assignments_and_keeps_the_others()
 #[laravel::test(app = common::create_with_teams)]
 async fn two_tenants_have_two_teams_of_one_key() -> laravel::Result<()> {
     for id in ["acme", "globex"] {
-        redhaven_tenant::enter(tenant(id), async {
+        redhaven_tenant_contract::enter(tenant(id), async {
             let registrar = registrar::<TenantTeamRole>().await?;
             registrar.create_role("editor", "web", Some("1")).await?;
             registrar.create_role("member", "web", None).await?;
@@ -323,7 +325,7 @@ async fn two_tenants_have_two_teams_of_one_key() -> laravel::Result<()> {
     }
     delete_tenant("globex").await?;
 
-    let seen = redhaven_tenant::enter(tenant("acme"), async {
+    let seen = redhaven_tenant_contract::enter(tenant("acme"), async {
         let registrar = registrar::<TenantTeamRole>().await?;
         let names = registrar
             .user(account(1).for_team(1))?
@@ -336,7 +338,7 @@ async fn two_tenants_have_two_teams_of_one_key() -> laravel::Result<()> {
         Ok::<_, laravel::Error>((names, elsewhere))
     })
     .await?;
-    let in_globex = redhaven_tenant::enter(tenant("globex"), async {
+    let in_globex = redhaven_tenant_contract::enter(tenant("globex"), async {
         let registrar = registrar::<TenantTeamRole>().await?;
         registrar
             .user(account(1).for_team(1))?
@@ -360,7 +362,7 @@ async fn two_tenants_have_two_teams_of_one_key() -> laravel::Result<()> {
 /// as PostgreSQL and SQLite do, so `acme` and `Acme` are two tenants.
 #[laravel::test(app = common::create)]
 async fn two_tenants_whose_ids_differ_in_case_have_two_roles() -> laravel::Result<()> {
-    redhaven_tenant::enter(tenant("acme"), async {
+    redhaven_tenant_contract::enter(tenant("acme"), async {
         registrar::<TenantRole>()
             .await?
             .create_role("admin", "web", None)
@@ -368,7 +370,7 @@ async fn two_tenants_whose_ids_differ_in_case_have_two_roles() -> laravel::Resul
     })
     .await?;
 
-    let found = redhaven_tenant::enter(tenant("Acme"), async {
+    let found = redhaven_tenant_contract::enter(tenant("Acme"), async {
         let registrar = registrar::<TenantRole>().await?;
         let found = registrar.find_role("admin", "web", None).await;
         registrar.create_role("admin", "web", None).await?;
@@ -394,7 +396,7 @@ fn with_teams_and_events() -> laravel::foundation::Application {
 #[laravel::test(app = with_teams_and_events)]
 async fn a_change_to_a_team_s_role_names_its_team() -> laravel::Result<()> {
     let events = laravel::event::fake();
-    redhaven_tenant::enter(tenant("acme"), async {
+    redhaven_tenant_contract::enter(tenant("acme"), async {
         let registrar = registrar::<TenantTeamRole>().await?;
         let editor = registrar.create_role("editor", "web", Some("7")).await?;
         let member = registrar.create_role("member", "web", None).await?;
@@ -425,7 +427,7 @@ async fn a_change_to_a_team_s_role_names_its_team() -> laravel::Result<()> {
 #[laravel::test(app = common::create)]
 async fn spatie_s_catalog_of_permission_names_is_one_for_every_tenant() -> laravel::Result<()> {
     grant_in(tenant("acme"), "admin").await?;
-    redhaven_tenant::enter(tenant("globex"), async {
+    redhaven_tenant_contract::enter(tenant("globex"), async {
         registrar::<TenantRole>()
             .await?
             .create_permission("ship orders", "web")
@@ -435,7 +437,7 @@ async fn spatie_s_catalog_of_permission_names_is_one_for_every_tenant() -> larav
 
     let mut seen = Vec::new();
     for id in ["acme", "globex"] {
-        let names = redhaven_tenant::enter(tenant(id), async {
+        let names = redhaven_tenant_contract::enter(tenant(id), async {
             registrar::<TenantRole>()
                 .await?
                 .cached_permission_names("web")
@@ -457,7 +459,7 @@ async fn each_tenant_reads_the_names_of_its_own_permissions() -> laravel::Result
         (tenant("globex"), "ship orders", "web"),
         (Current::Central, "manage tenants", "web"),
     ] {
-        redhaven_tenant::enter(scope, async {
+        redhaven_tenant_contract::enter(scope, async {
             registrar::<TenantRole>()
                 .await?
                 .create_permission(name, guard)
@@ -466,7 +468,7 @@ async fn each_tenant_reads_the_names_of_its_own_permissions() -> laravel::Result
         .await?;
     }
     grant_in(tenant("acme"), "editor").await?;
-    redhaven_tenant::enter(tenant("acme"), async {
+    redhaven_tenant_contract::enter(tenant("acme"), async {
         registrar::<TenantRole>()
             .await?
             .create_permission("delete articles", "web")
@@ -474,8 +476,9 @@ async fn each_tenant_reads_the_names_of_its_own_permissions() -> laravel::Result
     })
     .await?;
 
-    let names =
-        async |scope, guard| redhaven_tenant::enter(scope, TenantPermission::names(guard)).await;
+    let names = async |scope, guard| {
+        redhaven_tenant_contract::enter(scope, TenantPermission::names(guard)).await
+    };
     assert_eq!(
         names(tenant("acme"), "web").await?,
         ["delete articles", "edit articles"]
@@ -493,7 +496,7 @@ async fn each_tenant_reads_the_names_of_its_own_permissions() -> laravel::Result
 async fn the_account_s_helpers_read_and_write_the_roles_of_the_work_s_tenant() -> laravel::Result<()>
 {
     let account = new_account("ada@example.com").await?;
-    redhaven_tenant::enter(tenant("acme"), async {
+    redhaven_tenant_contract::enter(tenant("acme"), async {
         let registrar = registrar::<TenantRole>().await?;
         for name in ["edit articles", "publish articles", "delete articles"] {
             registrar.create_permission(name, "web").await?;
@@ -507,14 +510,14 @@ async fn the_account_s_helpers_read_and_write_the_roles_of_the_work_s_tenant() -
         Ok::<_, laravel::Error>(())
     })
     .await?;
-    redhaven_tenant::enter(tenant("globex"), async {
+    redhaven_tenant_contract::enter(tenant("globex"), async {
         let registrar = registrar::<TenantRole>().await?;
         registrar.create_permission("edit articles", "web").await?;
         registrar.create_role("editor", "web", None).await
     })
     .await?;
 
-    let in_acme = redhaven_tenant::enter(tenant("acme"), async {
+    let in_acme = redhaven_tenant_contract::enter(tenant("acme"), async {
         let all: Vec<String> = account
             .get_all_permissions()
             .await?
@@ -557,7 +560,7 @@ async fn the_account_s_helpers_read_and_write_the_roles_of_the_work_s_tenant() -
         )
     );
 
-    let in_globex = redhaven_tenant::enter(tenant("globex"), async {
+    let in_globex = redhaven_tenant_contract::enter(tenant("globex"), async {
         Ok::<_, laravel::Error>((
             account.has_role("editor").await?,
             account.check_permission_to("edit articles").await?,
@@ -568,7 +571,7 @@ async fn the_account_s_helpers_read_and_write_the_roles_of_the_work_s_tenant() -
     .await?;
     assert_eq!(in_globex, (false, false, Vec::new(), Vec::new()));
 
-    let changed = redhaven_tenant::enter(tenant("acme"), async {
+    let changed = redhaven_tenant_contract::enter(tenant("acme"), async {
         account.sync_roles(["writer"]).await?;
         account
             .sync_permissions(["edit articles", "delete articles"])
@@ -596,7 +599,7 @@ async fn the_account_s_helpers_read_and_write_the_roles_of_the_work_s_tenant() -
 
 /// The names of the permissions of the role `name` in the tenant `id`.
 async fn permissions_of<R: RoleModel>(id: &str, name: &str) -> laravel::Result<Vec<String>> {
-    redhaven_tenant::enter(tenant(id), async {
+    redhaven_tenant_contract::enter(tenant(id), async {
         let registrar = registrar::<R>().await?;
         let role = registrar.find_role(name, "web", None).await?;
         let mut names: Vec<String> = registrar
@@ -617,7 +620,7 @@ async fn permissions_of<R: RoleModel>(id: &str, name: &str) -> laravel::Result<V
 /// `acme` and `globex`.
 async fn three_permissions_and_an_editor<R: RoleModel>() -> laravel::Result<()> {
     for id in ["acme", "globex"] {
-        redhaven_tenant::enter(tenant(id), async {
+        redhaven_tenant_contract::enter(tenant(id), async {
             let registrar = registrar::<R>().await?;
             for name in ["edit", "publish", "delete"] {
                 registrar.create_permission(name, "web").await?;
@@ -638,7 +641,7 @@ async fn the_helpers_of_a_role_change_its_permissions_in_its_tenant() -> laravel
         registrar.find_role("editor", "web", None).await
     };
 
-    redhaven_tenant::enter(tenant("acme"), async {
+    redhaven_tenant_contract::enter(tenant("acme"), async {
         editor().await?.give_permission_to("edit").await
     })
     .await?;
@@ -646,7 +649,7 @@ async fn the_helpers_of_a_role_change_its_permissions_in_its_tenant() -> laravel
         permissions_of::<TenantRole>("acme", "editor").await?,
         ["edit"]
     );
-    redhaven_tenant::enter(tenant("acme"), async {
+    redhaven_tenant_contract::enter(tenant("acme"), async {
         editor()
             .await?
             .give_permissions_to(["publish", "delete"])
@@ -657,7 +660,7 @@ async fn the_helpers_of_a_role_change_its_permissions_in_its_tenant() -> laravel
         permissions_of::<TenantRole>("acme", "editor").await?,
         ["delete", "edit", "publish"]
     );
-    redhaven_tenant::enter(tenant("acme"), async {
+    redhaven_tenant_contract::enter(tenant("acme"), async {
         editor().await?.revoke_permission_to("publish").await
     })
     .await?;
@@ -665,7 +668,7 @@ async fn the_helpers_of_a_role_change_its_permissions_in_its_tenant() -> laravel
         permissions_of::<TenantRole>("acme", "editor").await?,
         ["delete", "edit"]
     );
-    redhaven_tenant::enter(tenant("acme"), async {
+    redhaven_tenant_contract::enter(tenant("acme"), async {
         let publish = TenantPermission::names("web").await?;
         assert_eq!(publish, ["delete", "edit", "publish"]);
         let permissions = registrar::<TenantRole>()
@@ -696,7 +699,7 @@ async fn the_helpers_of_a_team_s_role_change_its_permissions_in_its_tenant() -> 
         registrar.find_role("editor", "web", None).await
     };
 
-    redhaven_tenant::enter(tenant("acme"), async {
+    redhaven_tenant_contract::enter(tenant("acme"), async {
         editor().await?.give_permission_to("edit").await
     })
     .await?;
@@ -704,7 +707,7 @@ async fn the_helpers_of_a_team_s_role_change_its_permissions_in_its_tenant() -> 
         permissions_of::<TenantTeamRole>("acme", "editor").await?,
         ["edit"]
     );
-    redhaven_tenant::enter(tenant("acme"), async {
+    redhaven_tenant_contract::enter(tenant("acme"), async {
         editor()
             .await?
             .give_permissions_to(["publish", "delete"])
@@ -715,7 +718,7 @@ async fn the_helpers_of_a_team_s_role_change_its_permissions_in_its_tenant() -> 
         permissions_of::<TenantTeamRole>("acme", "editor").await?,
         ["delete", "edit", "publish"]
     );
-    redhaven_tenant::enter(tenant("acme"), async {
+    redhaven_tenant_contract::enter(tenant("acme"), async {
         editor().await?.revoke_permission_to("publish").await
     })
     .await?;
@@ -723,7 +726,7 @@ async fn the_helpers_of_a_team_s_role_change_its_permissions_in_its_tenant() -> 
         permissions_of::<TenantTeamRole>("acme", "editor").await?,
         ["delete", "edit"]
     );
-    redhaven_tenant::enter(tenant("acme"), async {
+    redhaven_tenant_contract::enter(tenant("acme"), async {
         let permissions = registrar::<TenantTeamRole>()
             .await?
             .find_permission("publish", "web")
@@ -748,7 +751,7 @@ async fn the_helpers_of_a_team_s_role_change_its_permissions_in_its_tenant() -> 
 async fn the_account_in_each_tenant() -> laravel::Result<()> {
     for scope in [tenant("acme"), tenant("globex"), Current::Central] {
         grant_in(scope.clone(), "admin").await?;
-        redhaven_tenant::enter(scope, async {
+        redhaven_tenant_contract::enter(scope, async {
             registrar::<TenantRole>()
                 .await?
                 .user(account(1))?
@@ -764,7 +767,8 @@ async fn the_account_in_each_tenant() -> laravel::Result<()> {
 async fn deleting_a_model_s_assignments_keeps_those_of_the_other_tenants() -> laravel::Result<()> {
     the_account_in_each_tenant().await?;
 
-    redhaven_tenant::enter(tenant("acme"), delete_model_assignments("account", "1")).await?;
+    redhaven_tenant_contract::enter(tenant("acme"), delete_model_assignments("account", "1"))
+        .await?;
 
     assert_eq!(seen_in(tenant("acme")).await?, none());
     let admin = (vec!["admin".to_owned()], true);
@@ -773,12 +777,14 @@ async fn deleting_a_model_s_assignments_keeps_those_of_the_other_tenants() -> la
     assert_eq!(count("model_has_roles").await?, 2);
     assert_eq!(count("model_has_permissions").await?, 2);
 
-    redhaven_tenant::enter(Current::Central, delete_model_assignments("account", "1")).await?;
+    redhaven_tenant_contract::enter(Current::Central, delete_model_assignments("account", "1"))
+        .await?;
     assert_eq!(seen_in(tenant("globex")).await?, admin);
     assert_eq!(count("model_has_roles").await?, 1);
     assert_eq!(count("model_has_permissions").await?, 1);
 
-    redhaven_tenant::enter(tenant("globex"), delete_model_assignments("account", "2")).await?;
+    redhaven_tenant_contract::enter(tenant("globex"), delete_model_assignments("account", "2"))
+        .await?;
     assert_eq!(count("model_has_roles").await?, 1);
     Ok(())
 }
@@ -789,11 +795,11 @@ async fn outside_every_scope_the_delete_of_a_model_s_assignments_is_refused() ->
     the_account_in_each_tenant().await?;
 
     let outside =
-        redhaven_tenant::enter(Current::Outside, delete_model_assignments("account", "1"))
+        redhaven_tenant_contract::enter(Current::Outside, delete_model_assignments("account", "1"))
             .await
             .unwrap_err();
     let not_a_key =
-        redhaven_tenant::enter(tenant("acme"), delete_model_assignments("account", "ada"))
+        redhaven_tenant_contract::enter(tenant("acme"), delete_model_assignments("account", "ada"))
             .await
             .unwrap_err();
 
@@ -811,7 +817,7 @@ async fn spatie_s_delete_of_a_model_s_assignments_deletes_them_in_each_tenant()
 -> laravel::Result<()> {
     the_account_in_each_tenant().await?;
 
-    redhaven_tenant::enter(tenant("acme"), async {
+    redhaven_tenant_contract::enter(tenant("acme"), async {
         registrar::<TenantRole>()
             .await?
             .delete_model_assignments("account", "1")

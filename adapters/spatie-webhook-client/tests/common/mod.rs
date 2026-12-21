@@ -13,7 +13,7 @@ use laravel::db;
 use laravel::foundation::ApplicationBuilder;
 use laravel::http::Request;
 use laravel::testing::prelude::*;
-use redhaven_tenant::{Current, Id};
+use redhaven_tenant_contract::{Current, Id};
 use redhaven_tenant_spatie_webhook_client::{TenantWebhookCall, TenantWebhookCallModel};
 use serde_json::{Value, json};
 use spatie_laravel_webhook_client::{

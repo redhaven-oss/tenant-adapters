@@ -173,9 +173,9 @@ const ADAPTERS: &[Adapter] = &[
 /// instead.
 const SURFACES: &[(&str, &[&str], &str)] = &[
     (
-        "redhaven_tenant",
+        "redhaven_tenant_contract",
         &["tenant"],
-        "Only `src/tenant.rs` reads `redhaven-tenant`: where the work is, and whether the program \
+        "Only `src/tenant.rs` reads `redhaven-tenant-contract`: where the work is, and whether the program \
          has a tenancy package. Add what you need to it, and give the other modules its `Tenant`.",
     ),
     (
@@ -494,7 +494,7 @@ fn each_adapter_is_named_for_the_vendor_and_the_package_that_it_adapts() {
 }
 
 #[test]
-fn each_adapter_depends_on_redhaven_tenant_1_and_its_package_and_never_on_tenantry() {
+fn each_adapter_depends_on_redhaven_tenant_contract_1_and_its_package_and_never_on_tenantry() {
     let mut broken = Vec::new();
     for adapter in ADAPTERS {
         let folder = adapter.folder;
@@ -506,10 +506,10 @@ fn each_adapter_depends_on_redhaven_tenant_1_and_its_package_and_never_on_tenant
                 (key.trim() == name).then(|| value.trim().to_owned())
             })
         };
-        if requirement("redhaven-tenant").as_deref() != Some("\"1\"") {
+        if requirement("redhaven-tenant-contract").as_deref() != Some("\"1\"") {
             broken.push(format!(
-                "adapters/{folder}/Cargo.toml doesn't have `redhaven-tenant = \"1\"` in \
-                 `[dependencies]`. An adapter reads the tenant of the work from `redhaven-tenant` \
+                "adapters/{folder}/Cargo.toml doesn't have `redhaven-tenant-contract = \"1\"` in \
+                 `[dependencies]`. An adapter reads the tenant of the work from `redhaven-tenant-contract` \
                  1, which every tenancy package that says the tenant implements. Add the line."
             ));
         }
@@ -524,7 +524,7 @@ fn each_adapter_depends_on_redhaven_tenant_1_and_its_package_and_never_on_tenant
         for (line, table) in manifest.lines_naming_tenantry() {
             broken.push(format!(
                 "adapters/{folder}/Cargo.toml:{line} names Tenantry in `{table}`. An adapter \
-                 depends on `redhaven-tenant` alone, in each section, `[dev-dependencies]` too, \
+                 depends on `redhaven-tenant-contract` alone, in each section, `[dev-dependencies]` too, \
                  so an application chooses its tenancy package. Put a test that needs Tenantry in \
                  with-tenantry/tests/, which is never published, and remove the line."
             ));
@@ -555,9 +555,9 @@ fn each_adapter_declares_its_tenant_tables_and_tests_each_table() {
         if declared == 0 {
             broken.push(format!(
                 "adapters/{folder}/src declares no tenant table. A tenancy package deletes the \
-                 rows of each table that `redhaven_tenant::tenant_table!` declares when it deletes \
+                 rows of each table that `redhaven_tenant_contract::tenant_table!` declares when it deletes \
                  a tenant. Declare each table of the adapter that holds a tenant column, in \
-                 src/tenant.rs, with `redhaven_tenant::tenant_table!(TenantTable::new(table, \
+                 src/tenant.rs, with `redhaven_tenant_contract::tenant_table!(TenantTable::new(table, \
                  column))`."
             ));
         }
@@ -1321,7 +1321,7 @@ impl<'ast> Visit<'ast> for Paths {
 }
 
 /// The name of each macro that a file calls, such as `tenant_table` of
-/// `redhaven_tenant::tenant_table!(..)`.
+/// `redhaven_tenant_contract::tenant_table!(..)`.
 #[derive(Default)]
 struct Macros {
     names: Vec<String>,

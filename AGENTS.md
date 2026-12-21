@@ -1,6 +1,6 @@
 # tenant-adapters
 
-Each crate of `adapters/` makes one Laravel Rust package tenant-aware, through `redhaven-tenant`. Each one is published on its own, with its own version.
+Each crate of `adapters/` makes one Laravel Rust package tenant-aware, through `redhaven-tenant-contract`. Each one is published on its own, with its own version.
 
 Run `scripts/check` before you finish a change. It runs what CI runs on SQLite. CI also runs the tests on PostgreSQL, MySQL, and MariaDB. To run them on one of those, set `TENANT_ADAPTERS_TEST_DATABASE` to its URL, as `.github/workflows/tests.yml` does.
 
@@ -16,7 +16,7 @@ For the workspace:
   - Which module uses which, in its `layers`, and which modules use each framework surface, in its `surfaces` and in `SURFACES`.
   - No hidden item of the framework, no `//` comments in the library, and no doc lines on items that aren't `pub`.
   - No logic in a function named `new` or in an `impl Default`, because cargo-mutants makes no mutant there.
-  - Its name is `redhaven-tenant-<vendor>-<package>`. It depends on `redhaven-tenant = "1"` and on the package it adapts, and never on `redhaven-tenantry`.
+  - Its name is `redhaven-tenant-<vendor>-<package>`. It depends on `redhaven-tenant-contract = "1"` and on the package it adapts, and never on `redhaven-tenantry`.
   - It declares each table that holds tenant rows with `tenant_table!`.
   - It has the features `database-mysql`, `database-postgres`, and `database-sqlite`, the docs.rs metadata, and an `exclude` that names each tool of the repository.
   - It has the tests in `TESTS`, a README with `## Limits` and `## Upstream limits`, and an oracle in `with-tenantry/tests/`.
