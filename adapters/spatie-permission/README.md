@@ -64,7 +64,6 @@ let allowed = user.check_permission_to("edit articles").await?;
 - Without a tenancy package: the roles and permissions of no tenant. So a program without one works as it does with Spatie alone.
 - With a tenancy package, in no tenant and not in central: a create fails with `Error::Outside`, and a read finds nothing. A task from `tokio::spawn` starts there, and so does a queued job on a worker. Spawn the task with the tenancy package, as with `redhaven_tenantry::spawn`. Give the job its tenant, as with Tenantry's `in_tenant`.
 - A tenant's ID has 1 to 63 characters. Any other ID is `Error::InvalidTenant`.
-- With the provider of Tenantry 0.12.0 or earlier, a create fails with `Error::OldTenantry`. That Tenantry says nothing through `redhaven-tenant-contract`.
 
 A role or a permission read in one tenant reaches no row in another. Its `grant_key` there is a key that no row has. With a database for each tenant, another tenant's database holds a row of the same key, so this matters.
 

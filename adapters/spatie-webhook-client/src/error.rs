@@ -36,22 +36,6 @@ pub enum Error {
          `redhaven-tenant-spatie-webhook-client`"
     )]
     UnknownScope,
-    /// The application has the provider of a Tenantry older than 0.12.1, which doesn't say through
-    /// `redhaven-tenant-contract` which tenant the work is for. So the tenants would share each webhook
-    /// call.
-    ///
-    /// The crate tells that Tenantry by the config section that its provider sets. The
-    /// [crate docs](crate#tenantry-older-than-0121) say what it can't see.
-    #[error(
-        "the application has the Tenantry of `{tenantry}`, older than 0.12.1, which doesn't say \
-         which tenant the work on the webhook calls is for, so the tenants would share each \
-         webhook call; run `cargo update -p redhaven-tenantry`, or move from `laravel-tenantry` to \
-         `redhaven-tenantry` 0.12.1 or later"
-    )]
-    OldTenantry {
-        /// The crate of the older Tenantry: `redhaven-tenantry` or `laravel-tenantry`.
-        tenantry: &'static str,
-    },
     /// A save of a call's error, where the work's tenant has no such call: the call is of another
     /// tenant. With a database for each tenant, a call read in one tenant has the key of a row of
     /// another.

@@ -1,8 +1,7 @@
 # Each folder of `adapters/` is an adapter: a published crate named `redhaven-tenant-` and its folder,
 # with a version of its own. The other members hold tests and rules, and are never published:
 # `rules` holds the rules of the repository, and `with-tenantry` the tests of each adapter with
-# Tenantry. `with-old-tenantry` holds the tests with Tenantry 0.12.0. It is a package of its own,
-# with its own lock file, and is never published either. `scripts/check` runs its tests.
+# Tenantry.
 [workspace]
 resolver = "3"
 members = [
@@ -23,7 +22,6 @@ default-members = [
   "rules",
   "with-tenantry",
 ]
-exclude = ["with-old-tenantry"]
 
 # No `version`: each adapter has its own, and its own release tag, such as
 # `spatie-permission-v0.1.0`.

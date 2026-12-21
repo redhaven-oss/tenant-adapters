@@ -12,9 +12,9 @@ for crate in $(scripts/adapters names); do
 done
 cargo test
 
-# The tests with Tenantry 0.12.0, a package outside the workspace. See its `Cargo.toml`.
+# The packages that the workspace excludes, each with its own lock file. There are none now.
 # `rules/tests/architecture.rs` checks that this list has each package that the workspace excludes.
-for package in with-old-tenantry; do
+for package in; do
   outside=(--manifest-path "$package/Cargo.toml")
   cargo fmt --check "${outside[@]}"
   cargo clippy "${outside[@]}" --all-targets -- -D warnings

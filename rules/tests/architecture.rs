@@ -44,9 +44,9 @@ const ADAPTERS: &[Adapter] = &[
             ),
             (
                 "laravel::config",
-                &["tenant"],
-                "Only `src/tenant.rs` reads the application's config: it tells a Tenantry older \
-                 than 0.12.1 by its config section. The adapter has no config of its own.",
+                &[],
+                "No module of src/ reads the application's config. The adapter has no config of \
+                 its own.",
             ),
         ],
     },
@@ -80,9 +80,9 @@ const ADAPTERS: &[Adapter] = &[
             ),
             (
                 "laravel::config",
-                &["tenant"],
-                "Only `src/tenant.rs` reads the application's config: it tells a Tenantry older \
-                 than 0.12.1 by its config section. The adapter has no config of its own.",
+                &[],
+                "No module of src/ reads the application's config. The adapter has no config of \
+                 its own.",
             ),
         ],
     },
@@ -106,10 +106,9 @@ const ADAPTERS: &[Adapter] = &[
             ),
             (
                 "laravel::config",
-                &["tenant", "schema"],
-                "Only `src/tenant.rs` and `src/schema.rs` read the application's config: `tenant` \
-             tells a Tenantry older than 0.12.1 by its config section, and `schema` reads whether \
-             Spatie's config has teams. The adapter has no config of its own.",
+                &["schema"],
+                "Only `src/schema.rs` reads the application's config: whether Spatie's config has \
+                 teams. The adapter has no config of its own.",
             ),
         ],
     },
@@ -134,10 +133,9 @@ const ADAPTERS: &[Adapter] = &[
             ),
             (
                 "laravel::config",
-                &["tenant", "model"],
-                "Only `src/tenant.rs` and `src/model.rs` read the application's config: `tenant` \
-                 tells a Tenantry older than 0.12.1 by its config section, and `model` reads the \
-                 table of assignments from Spatie's config. The adapter has no config of its own.",
+                &["model"],
+                "Only `src/model.rs` reads the application's config: the table of assignments, \
+                 from Spatie's config. The adapter has no config of its own.",
             ),
         ],
     },
@@ -161,9 +159,9 @@ const ADAPTERS: &[Adapter] = &[
             ),
             (
                 "laravel::config",
-                &["tenant"],
-                "Only `src/tenant.rs` reads the application's config: it tells a Tenantry older \
-                 than 0.12.1 by its config section. The adapter has no config of its own.",
+                &[],
+                "No module of src/ reads the application's config. The adapter has no config of \
+                 its own.",
             ),
         ],
     },
@@ -180,10 +178,9 @@ const SURFACES: &[(&str, &[&str], &str)] = &[
     ),
     (
         "laravel::context",
-        &["tenant"],
-        "Only `src/tenant.rs` reads the framework's context: it looks for an older Tenantry only \
-         inside an application. Other modules call helpers of the framework, which find the \
-         context themselves.",
+        &[],
+        "No module of src/ reads the framework's context. Call helpers of the framework, which \
+         find the context themselves.",
     ),
     (
         "laravel_database",
@@ -226,7 +223,7 @@ const TESTS: [(&str, &str); 5] = [
 /// The folders and files of the repository's root that are no tool: the packages, the build, and
 /// what a reader of the repository opens. Each other one is a tool, which each adapter's `exclude`
 /// names.
-const NO_TOOL: [&str; 11] = [
+const NO_TOOL: [&str; 10] = [
     ".git",
     ".gitignore",
     "Cargo.lock",
@@ -236,7 +233,6 @@ const NO_TOOL: [&str; 11] = [
     "adapters",
     "rules",
     "target",
-    "with-old-tenantry",
     "with-tenantry",
 ];
 
@@ -586,10 +582,6 @@ fn each_adapter_has_the_tests_of_an_adapter() {
                 "the cross-tenant oracle: random work of many tenants, each step checked against \
                  the rows that it may touch, with a seed from `TENANT_ADAPTERS_ORACLE_SEED`",
             ),
-            (
-                format!("with-old-tenantry/tests/{snake}.rs"),
-                "the adapter with Tenantry 0.12.0, which it refuses with an error that names it",
-            ),
         ];
         for (file, what) in tests.chain(elsewhere) {
             if !root().join(&file).is_file() {
@@ -852,8 +844,7 @@ fn each_package_outside_the_workspace_is_never_published_and_scripts_check_tests
         if !tests.contains(&format!("cargo test --manifest-path {package}/Cargo.toml")) {
             broken.push(format!(
                 ".github/workflows/tests.yml doesn't run the tests of {package} on each server. \
-                 Add `cargo test --manifest-path {package}/Cargo.toml` to each database step, as \
-                 for with-old-tenantry."
+                 Add `cargo test --manifest-path {package}/Cargo.toml` to each database step."
             ));
         }
     }

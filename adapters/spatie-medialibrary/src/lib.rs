@@ -61,17 +61,6 @@
 //! tenant deletes the tenant's rows. Tenantry's delete also deletes the directory `tenants/` and
 //! the tenant's ID from each disk, which holds the tenant's files.
 //!
-//! # Tenantry older than 0.12.1
-//!
-//! Tenantry 0.12.0 and earlier say nothing through `redhaven-tenant-contract`. Adding a crate doesn't update
-//! the lock file, so an application that already has Tenantry can keep an earlier one. The provider
-//! of an earlier Tenantry sets a section of the application's config, and this crate finds the
-//! section. Then each read and each write returns [`Error::OldTenantry`].
-//!
-//! An application can call an earlier Tenantry's `run` and never add its provider. The work still
-//! runs in the tenant. This crate sees no tenancy package, so the tenants share the media of no
-//! tenant, with no error.
-//!
 //! The README lists the limits, and what the crate does where Spatie has no hook.
 
 #![warn(

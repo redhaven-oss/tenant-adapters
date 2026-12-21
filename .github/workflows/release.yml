@@ -7,11 +7,13 @@ name: Release
 # tag exists: the adapter's folder, `-v`, and its version, such as `spatie-permission-v0.1.0`. The
 # tag records the release. It doesn't start it. The secret `CARGO_REGISTRY_TOKEN` of the
 # environment `release` holds a crates.io token that may publish each adapter. Let only main use
-# that environment, so that a workflow on a branch can't read the token.
+# that environment, so that a workflow on a branch can't read the token. A run by hand publishes
+# what crates.io lacks too, such as after a delete of an adapter's crate.
 on:
   push:
     branches: [main]
-    paths: ["adapters/*/Cargo.toml", .github/workflows/release.yml]
+    paths: ["adapters/*/Cargo.toml", scripts/publish, .github/workflows/release.yml]
+  workflow_dispatch:
 
 permissions:
   contents: write

@@ -16,7 +16,7 @@ if grep -rqsF 'changed by cargo-mutants' adapters; then
   exit 0
 fi
 
-paths=(adapters rules with-tenantry with-old-tenantry Cargo.toml clippy.toml scripts)
+paths=(adapters rules with-tenantry Cargo.toml clippy.toml scripts)
 changed=$(git status --porcelain -- "${paths[@]}")
 state=$({ git rev-parse HEAD 2>/dev/null; git diff HEAD -- "${paths[@]}" 2>/dev/null; git status --porcelain -- "${paths[@]}"; } | sha256sum)
 stamp="$(git rev-parse --git-dir)/tenant-adapters-checked"
