@@ -1,6 +1,6 @@
 [package]
 name = "redhaven-tenant-spatie-permission"
-version = "0.1.1"
+version = "0.1.2"
 edition.workspace = true
 rust-version.workspace = true
 description = "Tenants for spatie-laravel-permission: each tenant has its own roles and permissions, through redhaven-tenant-contract."

@@ -1,6 +1,6 @@
 [package]
 name = "redhaven-tenant-spatie-tags"
-version = "0.1.1"
+version = "0.1.2"
 edition.workspace = true
 rust-version.workspace = true
 description = "Tenants for spatie-laravel-tags: each tenant has its own tags, through redhaven-tenant-contract."

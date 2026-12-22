@@ -3550,7 +3550,7 @@ dependencies = [
 
 [[package]]
 name = "redhaven-tenant-spatie-activitylog"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "laravel-rust",
  "redhaven-tenant-contract",
@@ -3563,7 +3563,7 @@ dependencies = [
 
 [[package]]
 name = "redhaven-tenant-spatie-medialibrary"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "laravel-rust",
  "redhaven-tenant-contract",
@@ -3577,7 +3577,7 @@ dependencies = [
 
 [[package]]
 name = "redhaven-tenant-spatie-permission"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "laravel-rust",
  "redhaven-tenant-contract",
@@ -3589,7 +3589,7 @@ dependencies = [
 
 [[package]]
 name = "redhaven-tenant-spatie-tags"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "laravel-rust",
  "redhaven-tenant-contract",
@@ -3602,7 +3602,7 @@ dependencies = [
 
 [[package]]
 name = "redhaven-tenant-spatie-webhook-client"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-trait",
  "laravel-rust",
