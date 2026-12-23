@@ -1,6 +1,6 @@
 [package]
 name = "redhaven-tenant-spatie-medialibrary"
-version = "0.1.1"
+version = "0.1.2"
 edition.workspace = true
 rust-version.workspace = true
 description = "Tenants for spatie-laravel-medialibrary: each tenant has its own media, rows and files, through redhaven-tenant-contract."

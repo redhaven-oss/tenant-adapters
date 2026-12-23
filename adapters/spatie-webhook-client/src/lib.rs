@@ -61,17 +61,6 @@
 //! This crate names `webhook_calls` to the tenancy package, so the delete of a tenant deletes the
 //! tenant's calls.
 //!
-//! # Tenantry older than 0.12.1
-//!
-//! Tenantry 0.12.0 and earlier say nothing through `redhaven-tenant-contract`. Adding a crate doesn't update
-//! the lock file, so an application that already has Tenantry can keep an earlier one. The provider
-//! of an earlier Tenantry sets a section of the application's config, and this crate finds the
-//! section. Then each store, lookup, save, find, and prune returns [`Error::OldTenantry`].
-//!
-//! An application can call an earlier Tenantry's `run` and never add its provider. The work still
-//! runs in the tenant. This crate sees no tenancy package, so the tenants share the calls of no
-//! tenant, with no error.
-//!
 //! The README lists the limits, and what the crate does where Spatie has no hook.
 
 #![warn(

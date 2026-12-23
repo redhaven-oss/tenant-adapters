@@ -82,7 +82,6 @@ The route of the webhook is a route of the tenant's domain, or of central's. A s
 - Without a tenancy package: the calls of no tenant. So a program without one works as it does with Spatie alone.
 - With a tenancy package, in no tenant and not in central: each call of the crate fails with `Error::Outside`, and the processor stores no call. A task from `tokio::spawn` starts there, and so does a queued job on a worker. Spawn the task with the tenancy package, as with `redhaven_tenantry::spawn`. Give the job its tenant, as with Tenantry's `in_tenant`.
 - A tenant's ID has 1 to 63 characters. Any other ID is `Error::InvalidTenant`.
-- With the provider of Tenantry 0.12.0 or earlier, each call of the crate fails with `Error::OldTenantry`. That Tenantry says nothing through `redhaven-tenant-contract`.
 - The model's errors reach Spatie's processor as its `Error::Framework`, which holds the crate's `Error`.
 
 ## Limits

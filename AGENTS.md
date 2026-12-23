@@ -31,7 +31,7 @@ For each adapter, in `adapters/<folder>/`:
 - `tests/tenant_tables.rs`: the schema holds the tenant column, and each foreign key that the delete of a tenant needs.
 - `tests/production.rs`: applications in the `production` environment, on databases of their own, with writers at once.
 - `tests/lifecycle.rs`: a Stateright model of one tenant's rows through create, work, and delete, with a crash at any step. `AWAITS` lists each step of the adapter that the model runs, and the check fails when a step is missing.
-- `with-tenantry/tests/<adapter>.rs`: the adapter with Tenantry. `with-old-tenantry/tests/<adapter>.rs`: the adapter refuses Tenantry 0.12.0, and the error names it.
+- `with-tenantry/tests/<adapter>.rs`: the adapter with Tenantry.
 - `with-tenantry/tests/<adapter>_oracle/`: random work of several tenants. After each step, it checks that no row was read or written across tenants, and that the delete of a tenant left none of its rows. `OPEN` in its `known.rs` lists the open findings. A fix removes its entry.
 - `scripts/semver <folder>`: CI compares the adapter's public API with its version on crates.io. A break needs a new minor version in its `Cargo.toml`.
 - `scripts/mutants-in-diff --adapter <folder>`: CI runs it on each pull request, on each database. A missed mutant is a changed line that no test checks. Run `scripts/mutants-in-diff --last` to see them on SQLite before you push.

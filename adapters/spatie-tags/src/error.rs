@@ -33,21 +33,6 @@ pub enum Error {
          `redhaven-tenant-spatie-tags` doesn't know; update `redhaven-tenant-spatie-tags`"
     )]
     UnknownScope,
-    /// The application has the provider of a Tenantry older than 0.12.1, which doesn't say through
-    /// `redhaven-tenant-contract` which tenant the work is for. So the tenants would share each tag.
-    ///
-    /// The crate tells that Tenantry by the config section that its provider sets. The
-    /// [crate docs](crate#tenantry-older-than-0121) say what it can't see.
-    #[error(
-        "the application has the Tenantry of `{tenantry}`, older than 0.12.1, which doesn't say \
-         which tenant the work on the tags is for, so the tenants would share each tag; run \
-         `cargo update -p redhaven-tenantry`, or move from `laravel-tenantry` to \
-         `redhaven-tenantry` 0.12.1 or later"
-    )]
-    OldTenantry {
-        /// The crate of the older Tenantry: `redhaven-tenantry` or `laravel-tenantry`.
-        tenantry: &'static str,
-    },
     /// An update or a delete of a tag of another tenant, or an update that moves a tag to another
     /// tenant. With a database for each tenant, a tag read in one tenant has the key of a row of
     /// another.

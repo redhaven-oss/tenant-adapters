@@ -37,8 +37,6 @@ Each rule of this repository is a check, and each failure names its fix. [`AGENT
    ```
 
    `with-tenantry/` holds the tests of each adapter with Tenantry, a tenancy package. Each test runs an application in the `production` environment, on databases of its own. So they run with the setting on, and off.
-
-   `with-old-tenantry/` holds the tests with Tenantry 0.12.0. It is a package outside the workspace, so `cargo test` there needs `--manifest-path with-old-tenantry/Cargo.toml`, with the same `TENANT_ADAPTERS_TEST_DATABASE`.
 3. Run `scripts/mutants-in-diff --last`. A missed mutant is a changed line that no test checks. Add a test that fails for it. `--adapter spatie-permission` limits the run to one adapter. If a line runs only on a server, run the script on that server first, with `TENANT_ADAPTERS_TEST_DATABASE` set.
 
 ## When a check fails

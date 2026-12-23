@@ -1,6 +1,6 @@
 [package]
 name = "redhaven-tenant-spatie-webhook-client"
-version = "0.1.1"
+version = "0.1.2"
 edition.workspace = true
 rust-version.workspace = true
 description = "Tenants for spatie-laravel-webhook-client: each tenant has its own webhook calls, through redhaven-tenant-contract."

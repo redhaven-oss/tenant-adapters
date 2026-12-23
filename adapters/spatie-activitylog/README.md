@@ -74,7 +74,6 @@ impl Publish {
 - Without a tenancy package: the activities of no tenant. So a program without one works as it does with Spatie alone.
 - With a tenancy package, in no tenant and not in central: each log, read, and clean fails with `Error::Outside`. A task from `tokio::spawn` starts there, and so does a queued job on a worker, and the command `activitylog:clean`. Spawn the task with the tenancy package, as with `redhaven_tenantry::spawn`. Give the job its tenant, as with Tenantry's `in_tenant`.
 - A tenant's ID has 1 to 63 characters. Any other ID is `Error::InvalidTenant`.
-- With the provider of Tenantry 0.12.0 or earlier, each log, read, and clean fails with `Error::OldTenantry`. That Tenantry says nothing through `redhaven-tenant-contract`.
 
 Each error comes back as Spatie's `Error::Framework`, around a `laravel::Error` that holds it. An activity that names its own `tenant_id` in its extra columns fails with Spatie's `Error::ReservedColumn`.
 

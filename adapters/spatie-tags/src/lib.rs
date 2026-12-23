@@ -84,17 +84,6 @@
 //! This crate names `tags` to the tenancy package, so the delete of a tenant deletes the tenant's
 //! tags. Their foreign key deletes their assignments.
 //!
-//! # Tenantry older than 0.12.1
-//!
-//! Tenantry 0.12.0 and earlier say nothing through `redhaven-tenant-contract`. Adding a crate doesn't update
-//! the lock file, so an application that already has Tenantry can keep an earlier one. The provider
-//! of an earlier Tenantry sets a section of the application's config, and this crate finds the
-//! section. Then each create returns [`Error::OldTenantry`], and each read finds nothing.
-//!
-//! An application can call an earlier Tenantry's `run` and never add its provider. The work still
-//! runs in the tenant. This crate sees no tenancy package, so the tenants share the tags of no
-//! tenant, with no error.
-//!
 //! The README lists the limits, and what the crate does where Spatie has no hook.
 
 #![warn(
