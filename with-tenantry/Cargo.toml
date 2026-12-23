@@ -12,7 +12,7 @@ publish = false
 # Its library is empty, and needs nothing. So a build of the workspace's libraries, such as
 # `cargo doc` in `scripts/check`, builds no driver and no Tenantry for it.
 [dev-dependencies]
-laravel-rust = { version = "0.4", default-features = false, features = [
+laravel-rust = { version = "0.5", default-features = false, features = [
     "database-mysql",
     "database-postgres",
     "database-sqlite",
@@ -24,7 +24,7 @@ redhaven-tenant-spatie-medialibrary = { path = "../adapters/spatie-medialibrary"
 redhaven-tenant-spatie-permission = { path = "../adapters/spatie-permission" }
 redhaven-tenant-spatie-tags = { path = "../adapters/spatie-tags" }
 redhaven-tenant-spatie-webhook-client = { path = "../adapters/spatie-webhook-client" }
-redhaven-tenantry = "0.14.0"
+redhaven-tenantry = "0.15.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 spatie-laravel-activitylog = "0.2.6"

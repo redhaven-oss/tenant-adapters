@@ -25,13 +25,6 @@ for folder in "${folders[@]}"; do
     printf '%s\n' "$info" >&2
     exit 1
   fi
-  # 0.1.2 takes `laravel-rust` 0.4 alone, and Spatie's package takes 0.5 too. The check resolves without
-  # the lock file, gets both, and can't build them.
-  # shortcut: no comparison with 0.1.2, remove this once each adapter has a later version on crates.io.
-  if grep -qE "^version: 0\.1\.2( |$)" <<<"$info"; then
-    echo "$crate 0.1.2 doesn't build with the newest \`laravel-rust\`, so this run doesn't compare with it."
-    continue
-  fi
   # An application's own `laravel-rust` selects the database driver. An adapter needs one to build.
   cargo semver-checks -p "$crate" --only-explicit-features --features database-sqlite
 done

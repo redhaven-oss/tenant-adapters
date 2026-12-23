@@ -2,7 +2,7 @@
 
 Each crate of `adapters/` makes one Laravel Rust package tenant-aware, through `redhaven-tenant-contract`. Each one is published on its own, with its own version.
 
-Run `scripts/check` before you finish a change. It runs what CI runs on SQLite. CI also runs the tests on PostgreSQL, MySQL, and MariaDB. To run them on one of those, set `TENANT_ADAPTERS_TEST_DATABASE` to its URL, as `.github/workflows/tests.yml` does.
+Run `scripts/check` before you finish a change. It runs what CI runs on SQLite. CI also runs the tests on PostgreSQL, MySQL, and MariaDB. To run them on one of those, set `TENANT_ADAPTERS_TEST_DATABASE` to its URL, as `.github/workflows/tests.yml` does. The lock file holds `laravel-rust` 0.5, and a job of CI runs the adapters' own tests with 0.4.
 
 ## Rules are checks
 
