@@ -115,6 +115,19 @@ jobs:
         env:
           TENANT_ADAPTERS_TEST_DATABASE: mariadb://root:secret@127.0.0.1:3307/tenant_adapters
 
+  # The adapters' own tests with `laravel-rust` 0.4, which they take too. The lock file holds 0.5.
+  # Tenantry 0.15 takes 0.5 alone, so the workspace of this job leaves out `with-tenantry`.
+  laravel-0-4:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: |
+          sed -i '/^  "with-tenantry",$/d' Cargo.toml
+          cargo update laravel-rust --precise 0.4.0
+          cargo test $(scripts/adapters names | sed 's/^/-p /')
+
   # The mutants in the pull request's own lines, on each database: a job for each adapter and
   # shard. Each shard tests a quarter of the adapter's mutants, so the four run at the same time.
   mutants:
