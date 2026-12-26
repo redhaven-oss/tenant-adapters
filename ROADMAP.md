@@ -64,7 +64,7 @@ Done.
 - **Before.** `migrate_for` adds unique indexes on `(name, guard_name)`, and on `(team_id, name, guard_name)` with teams. So two tenants in one database couldn't each have a role `admin`.
 - **Why the adapter can't change them in place.** `migrate_for` builds the indexes, and has no hook for their columns.
 - **What the adapter has now.** `create_tables` and `add_tenant_columns` drop each index and add it again with `tenant_id`. `tests/tenant_tables.rs` reads the indexes of the schema, with and without teams.
-- **Stays.** A later Spatie release that renames an index breaks the step. `scripts/canary` doesn't cover Spatie, so the adapter pins `0.1.7` and a new release is a change of this repository.
+- **Stays.** A later Spatie release that renames an index breaks the step. The canary of redhaven-maintenance doesn't cover Spatie, so the adapter pins `0.1.7` and a new release is a change of this repository.
 
 ### SP-3: the catalog of permission names spans tenants
 

@@ -22,6 +22,8 @@ For the workspace:
   - It has the tests in `TESTS`, a README with `## Limits` and `## Upstream limits`, and an oracle in `with-tenantry/tests/`.
   - No name of a `Deployment` in `with-tenantry/tests/` starts another, because those tests find the tenants' databases by the prefix of the name.
   - Each member of the workspace outside `adapters/` has `publish = false`. So does each package that the workspace excludes, and `scripts/check` runs its tests.
+- `.github/shared.sha256`: the files that the Red Haven repositories share. Never change one here. Change it in `shared/` of redhaven-oss/redhaven-maintenance. `scripts/shared-files` fails when one changed.
+- The pull requests of the maintenance bot and of Renovate are the maintainer's alone. An agent never approves or merges one.
 - `.github/CODEOWNERS` names each file that holds rules. The `rules` job of CI warns when a pull request changes one.
 
 For each adapter, in `adapters/<folder>/`:

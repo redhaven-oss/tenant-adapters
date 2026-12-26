@@ -23,6 +23,8 @@ exclude = [
   "CONTRIBUTING.md",
   "ROADMAP.md",
   "clippy.toml",
+  "renovate.json",
+  "rust-toolchain.toml",
 ]
 
 [dependencies]
