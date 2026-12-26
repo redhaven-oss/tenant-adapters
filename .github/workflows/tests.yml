@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   # The folder of each adapter, for the matrix of the jobs that run on each one.
   adapters:
@@ -12,8 +15,8 @@ jobs:
     outputs:
       folders: ${{ steps.list.outputs.folders }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - run: rustup toolchain install
       - id: list
         run: echo "folders=$(scripts/adapters folders | jq -Rsc 'split("\n") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
 
@@ -26,10 +29,10 @@ jobs:
       matrix:
         adapter: ${{ fromJSON(needs.adapters.outputs.folders) }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - uses: taiki-e/install-action@v2
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-semver-checks
       - run: scripts/semver "${{ matrix.adapter }}"
@@ -40,7 +43,7 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
       - run: echo "## Files that hold rules" >> "$GITHUB_STEP_SUMMARY"
@@ -77,11 +80,9 @@ jobs:
           --health-cmd "healthcheck.sh --connect --innodb_initialized"
           --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy, rustfmt
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Checks, and the tests on SQLite
         run: scripts/check
       - name: PostgreSQL
@@ -120,10 +121,14 @@ jobs:
   laravel-0-4:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: |
+          if ! grep -q '">=0.4,' adapters/*/Cargo.toml; then
+            echo "No adapter takes 0.4 now, so this job tests nothing. Remove it."
+            exit 0
+          fi
           sed -i '/^  "with-tenantry",$/d' Cargo.toml
           cargo update laravel-rust --precise 0.4.0
           cargo test $(scripts/adapters names | sed 's/^/-p /')
@@ -171,12 +176,12 @@ jobs:
           --health-cmd "healthcheck.sh --connect --innodb_initialized"
           --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - uses: taiki-e/install-action@v2
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-mutants,cargo-nextest
       - name: Mutants on SQLite
@@ -193,3 +198,13 @@ jobs:
         run: scripts/mutants-in-diff --adapter "$ADAPTER" --last --shard "$SHARD"
         env:
           TENANT_ADAPTERS_TEST_DATABASE: mariadb://root:secret@127.0.0.1:3307/tenant_adapters
+
+  # The branch rules ask for this job alone, so a new job counts when `needs` names it.
+  passed:
+    if: always()
+    needs: [adapters, semver, rules, tests, laravel-0-4, mutants]
+    runs-on: ubuntu-latest
+    steps:
+      - run: jq -e 'all(.result == "success" or .result == "skipped")' <<<"$NEEDS"
+        env:
+          NEEDS: ${{ toJSON(needs) }}

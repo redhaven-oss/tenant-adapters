@@ -56,6 +56,8 @@ Branch from `main`, and open the pull request against `main`. A pull request mer
 
 A push after an approval cancels the approval.
 
+Two rulesets of GitHub enforce these. `Checks` asks for the jobs `passed`, which needs each other job, and `age`. Nobody can bypass it. `Owner` asks for the approval. A pull request that changes only `Cargo.lock` or `rust-toolchain.toml` needs no approval when each new version is at least 3 days old, which `age` checks.
+
 A break of an adapter's public API needs a new minor version in its `Cargo.toml`. Its `semver` job fails until it has one.
 
 ## The oracles
@@ -68,9 +70,13 @@ TENANT_ADAPTERS_ORACLE_SEED=7 TENANT_ADAPTERS_ORACLE_STEPS=2000 scripts/oracles
 
 A failure prints the seed, the step, and the steps before it. `OPEN` in the oracle's `known.rs` lists the open findings, which the oracle leaves out. A fix removes its entry, and the oracle checks it from then on. `.github/workflows/oracle.yml` runs each oracle each night with 2000 steps and a new seed.
 
-## The canary
+## The maintenance
 
-`.github/workflows/canary.yml` runs `scripts/canary` each Monday. It runs the tests on SQLite with the `0.x` branch of the framework, which becomes its next release. A failure is a break that the next framework release brings. It stops no pull request. Run `scripts/canary` to see the break.
+[redhaven-maintenance](https://github.com/redhaven-oss/redhaven-maintenance) looks after this repository. Its daily run opens the pull requests that move the crate to a new `laravel-rust`, and tests it with the framework's next release. Renovate opens the ones for other crates, for Actions, and for Rust.
+
+`.github/shared.sha256` names the files that are the same in each Red Haven repository. `scripts/check` fails when one of them changes here. Change it in `shared/` of redhaven-maintenance, which then opens a pull request here.
+
+`rust-toolchain.toml` names the version of Rust that CI uses, and `rustup` installs it on the first run of `cargo`.
 
 ## Agents
 
