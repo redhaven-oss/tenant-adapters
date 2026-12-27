@@ -18,7 +18,7 @@ The crate names `activity_log` to the tenancy package with `tenant_table!`. So t
 
 ```toml
 [dependencies]
-redhaven-tenant-spatie-activitylog = { version = "0.1", features = ["database-postgres"] }
+redhaven-tenant-spatie-activitylog = { version = "0.2", features = ["database-postgres"] }
 ```
 
 Each feature turns on the driver of the same name in `laravel-rust`: `database-mysql`, `database-postgres`, or `database-sqlite`.

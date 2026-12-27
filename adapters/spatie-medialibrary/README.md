@@ -19,7 +19,7 @@ The crate names `media` and `temporary_uploads` to the tenancy package with `ten
 
 ```toml
 [dependencies]
-redhaven-tenant-spatie-medialibrary = { version = "0.1", features = ["database-postgres"] }
+redhaven-tenant-spatie-medialibrary = { version = "0.2", features = ["database-postgres"] }
 ```
 
 Each feature turns on the driver of the same name in `laravel-rust`: `database-mysql`, `database-postgres`, or `database-sqlite`.
