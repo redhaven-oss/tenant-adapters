@@ -4324,9 +4324,9 @@ dependencies = [
 
 [[package]]
 name = "spatie-laravel-activitylog"
-version = "0.2.6"
+version = "0.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "32c6d9ccbb5780bcb606a908170335a6405b1f6306cebd6cc27e69f8b83005ee"
+checksum = "342222912a9a9b2e0dc0689e3c02a8d7f8349805e92e3353cd72ae9cf9ca816a"
 dependencies = [
  "laravel-rust",
  "regex",
@@ -4339,9 +4339,9 @@ dependencies = [
 
 [[package]]
 name = "spatie-laravel-medialibrary"
-version = "0.1.14"
+version = "0.1.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cac424be0bcb5c938c0655600922090851e7905227da70dd109fd2e72f023992"
+checksum = "d63ed9405d01bd01411aaecd76cfb8b7481d67f1fd1e0b0b6f305154ec8f8889"
 dependencies = [
  "base64 0.23.1",
  "clap",
@@ -4377,9 +4377,9 @@ dependencies = [
 
 [[package]]
 name = "spatie-laravel-permission"
-version = "0.1.8"
+version = "0.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0debc44981e2531b75c26655f2e084379dad0f292fb393864776f59127d927b7"
+checksum = "43f6c380c7ff6eeee81efd2a241736cb7a31180fbbacf4df654e121a6062a456"
 dependencies = [
  "laravel-rust",
  "serde",
@@ -4389,9 +4389,9 @@ dependencies = [
 
 [[package]]
 name = "spatie-laravel-tags"
-version = "0.1.6"
+version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "51b57adf5a0ae487b7fdc874fd7cd4771553b4ff3952fa4af7ea47d9fc01d129"
+checksum = "565e3d0dfcf3a42585cd19c40e574535fa96105bd393bd4645a464f371b16e78"
 dependencies = [
  "laravel-rust",
  "serde",
@@ -4417,9 +4417,9 @@ dependencies = [
 
 [[package]]
 name = "spatie-laravel-webhook-client"
-version = "0.1.9"
+version = "0.1.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7a8ef7aaa67fafa1e5851351456145744dfa136ccaaab8467803c5106b8a3a4b"
+checksum = "5a5c480080ccd0a86297448cdf7cd971dcb61081916ecba6ff95b88d98f2c0b4"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
