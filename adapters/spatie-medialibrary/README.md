@@ -24,11 +24,7 @@ redhaven-tenant-spatie-medialibrary = { version = "0.2", features = ["database-p
 
 Each feature turns on the driver of the same name in `laravel-rust`: `database-mysql`, `database-postgres`, or `database-sqlite`.
 
-The crate takes `laravel-rust` 0.4 and 0.5. Each crate of an application has to use the same one. An application on 0.4, such as one with Tenantry 0.14, runs this once, because Cargo picks 0.5 for Spatie's package:
-
-```bash
-cargo update laravel-rust@0.5.0 --precise 0.4.0
-```
+The crate takes `laravel-rust` 0.7. Each crate of an application has to use the same one.
 
 A migration of the application creates Spatie's tables, on each database that holds the tenants' media. With a database for each tenant, that is a tenant migration too.
 
@@ -45,14 +41,15 @@ Spatie's provider runs no migration of its own, and the application registers on
 ```rust
 providers.add(spatie_medialibrary::service_provider().without_migrations());
 
-let mut library = spatie_medialibrary::MediaLibrary::from_config(&config);
+let mut library = spatie_medialibrary::MediaLibrary::from_config(services.config());
 redhaven_tenant_spatie_medialibrary::tenant_library(&mut library);
+
 services.instance(library);
 ```
 
 Spatie's temporary uploads take the crate's model: `TemporaryUploads::<TenantTemporaryUpload>::new(library)`, and `uploads::routes::<TenantTemporaryUpload>`.
 
-Spatie queues each conversion in its job `MediaJob`, which a worker runs outside every tenant. Give each conversion a job that carries its tenant, as with Tenantry's `in_tenant`:
+Spatie queues each conversion in its job `MediaJob`, which a worker runs outside every tenant. Give each conversion a job that carries its tenant, as with Tenantry's `in_tenant`. The library takes the job before `services.instance` registers it:
 
 ```rust
 #[derive(Queueable)]

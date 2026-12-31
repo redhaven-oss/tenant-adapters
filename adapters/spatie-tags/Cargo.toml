@@ -17,6 +17,7 @@ exclude = [
   ".claude/",
   ".config/",
   ".github/",
+  "readme/",
   "scripts/",
   "AGENTS.md",
   "CLAUDE.md",

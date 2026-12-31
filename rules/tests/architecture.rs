@@ -645,6 +645,54 @@ fn each_adapter_s_readme_has_its_limits_and_the_upstream_limits() {
 }
 
 #[test]
+fn each_adapter_s_readme_names_the_versions_of_its_manifest() {
+    let version = |text: &str| -> String {
+        let mut parts = text.split(|it: char| !it.is_ascii_digit() && it != '.');
+        let number = parts.next().unwrap_or_default();
+        number.trim_end_matches('.').to_owned()
+    };
+    let after = |text: &str, before: &str| -> Vec<String> {
+        text.split(before).skip(1).map(version).collect()
+    };
+    let mut broken = Vec::new();
+    for adapter in ADAPTERS {
+        let folder = adapter.folder;
+        let readme = read(&format!("adapters/{folder}/README.md"));
+        let manifest = Manifest::of(&format!("adapters/{folder}"));
+        let crate_name = &manifest.name;
+        let own = after(&manifest.table("package"), "\nversion = \"").concat();
+        let framework = after(
+            &manifest.table("dependencies"),
+            "\nlaravel-rust = { version = \"",
+        )
+        .concat();
+
+        let named = after(&readme, "`laravel-rust` ");
+        let named: BTreeSet<_> = named.into_iter().filter(|it| !it.is_empty()).collect();
+        if framework.is_empty() || named != BTreeSet::from([framework.clone()]) {
+            broken.push(format!(
+                "adapters/{folder}/README.md names the versions {named:?} of `laravel-rust`, and \
+                 adapters/{folder}/Cargo.toml needs \"{framework}\". Write \"`laravel-rust` \
+                 {framework}\" in the README, and no other version. The daily run of \
+                 redhaven-maintenance updates those words with the manifest."
+            ));
+        }
+        let line = format!("\n{crate_name} = {{ version = \"");
+        let installed = after(&readme, &line);
+        let fits = |it: &String| !it.is_empty() && format!("{own}.").starts_with(&format!("{it}."));
+        if installed.is_empty() || !installed.iter().all(fits) {
+            broken.push(format!(
+                "adapters/{folder}/README.md tells an application to add {installed:?} of \
+                 `{crate_name}`, and adapters/{folder}/Cargo.toml has the version {own}. Write that \
+                 version, without its patch number, in the `[dependencies]` of the README."
+            ));
+        }
+    }
+
+    assert!(broken.is_empty(), "\n{}\n", broken.join("\n"));
+}
+
+#[test]
 fn each_adapter_s_package_holds_its_folder_and_no_tool() {
     let tools: Vec<String> = fs::read_dir(root())
         .expect("the root is readable")

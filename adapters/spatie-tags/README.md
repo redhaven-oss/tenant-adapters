@@ -24,11 +24,7 @@ redhaven-tenant-spatie-tags = { version = "0.2", features = ["database-postgres"
 
 Each feature turns on the driver of the same name in `laravel-rust`: `database-mysql`, `database-postgres`, or `database-sqlite`.
 
-The crate takes `laravel-rust` 0.4 and 0.5. Each crate of an application has to use the same one. An application on 0.4, such as one with Tenantry 0.14, runs this once, because Cargo picks 0.5 for Spatie's package:
-
-```bash
-cargo update laravel-rust@0.5.0 --precise 0.4.0
-```
+The crate takes `laravel-rust` 0.7. Each crate of an application has to use the same one.
 
 A migration of the application creates Spatie's tables, on each database that holds the tenants' tags. With a database for each tenant, that is a tenant migration too.
 
@@ -51,7 +47,7 @@ providers.add(spatie_tags::service_provider());
 
 app.with_events(|events, _| {
     spatie_tags::listen::<Post>(events);
-});
+})
 ```
 
 The application tags with `HasTenantTags::tenant_taggable`, and finds with `TenantTagQuery`:
@@ -73,6 +69,13 @@ A job that tags carries its tenant, as with Tenantry's `in_tenant`:
 impl TagPost {
     fn middleware(&self) -> impl IntoMiddleware {
         self.tenant_id.clone().map(in_tenant)
+    }
+
+    async fn handle(self) -> laravel::Result<()> {
+        let tags = spatie_tags::Tags::for_model::<TenantTag>("en")?;
+        let post = Post::find_or_fail(self.post_id).await?;
+        post.tenant_taggable().attach_names(&tags, &["rust"], None).await?;
+        Ok(())
     }
 }
 ```

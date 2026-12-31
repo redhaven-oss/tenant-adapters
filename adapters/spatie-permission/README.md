@@ -23,11 +23,7 @@ redhaven-tenant-spatie-permission = { version = "0.2", features = ["database-pos
 
 Each feature turns on the driver of the same name in `laravel-rust`: `database-mysql`, `database-postgres`, or `database-sqlite`.
 
-The crate takes `laravel-rust` 0.4 and 0.5. Each crate of an application has to use the same one. An application on 0.4, such as one with Tenantry 0.14, runs this once, because Cargo picks 0.5 for Spatie's package:
-
-```bash
-cargo update laravel-rust@0.5.0 --precise 0.4.0
-```
+The crate takes `laravel-rust` 0.7. Each crate of an application has to use the same one.
 
 A migration of the application creates Spatie's tables:
 

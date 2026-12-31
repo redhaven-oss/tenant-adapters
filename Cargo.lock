@@ -3620,6 +3620,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "redhaven-tenant-adapters-readme"
+version = "0.0.0"
+dependencies = [
+ "image",
+ "laravel-rust",
+ "proc-macro2",
+ "redhaven-tenant-spatie-activitylog",
+ "redhaven-tenant-spatie-medialibrary",
+ "redhaven-tenant-spatie-permission",
+ "redhaven-tenant-spatie-tags",
+ "redhaven-tenant-spatie-webhook-client",
+ "redhaven-tenantry",
+ "serde",
+ "serde_json",
+ "spatie-laravel-activitylog",
+ "spatie-laravel-medialibrary",
+ "spatie-laravel-permission",
+ "spatie-laravel-tags",
+ "spatie-laravel-webhook-client",
+]
+
+[[package]]
 name = "redhaven-tenant-adapters-rules"
 version = "0.0.0"
 dependencies = [
