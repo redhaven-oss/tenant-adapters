@@ -19,9 +19,11 @@ For the workspace:
   - Its name is `redhaven-tenant-<vendor>-<package>`. It depends on `redhaven-tenant-contract = "1"` and on the package it adapts, and never on `redhaven-tenantry`.
   - It declares each table that holds tenant rows with `tenant_table!`.
   - It has the features `database-mysql`, `database-postgres`, and `database-sqlite`, the docs.rs metadata, and an `exclude` that names each tool of the repository.
+  - Its README names the version of `laravel-rust` that its `Cargo.toml` needs, and its own.
   - It has the tests in `TESTS`, a README with `## Limits` and `## Upstream limits`, and an oracle in `with-tenantry/tests/`.
   - No name of a `Deployment` in `with-tenantry/tests/` starts another, because those tests find the tenants' databases by the prefix of the name.
   - Each member of the workspace outside `adapters/` has `publish = false`. So does each package that the workspace excludes, and `scripts/check` runs its tests.
+- `readme/`: the Rust examples of each adapter's README, compiled and run in one application. It is never published. `readme/tests/examples.rs` fails when a Rust example of a README isn't code of `readme/` too, token for token. Change both together. An example that doesn't compile or fails a lint there is wrong, so correct it in the README. Give it real code around it, and never an `allow`.
 - `.github/shared.sha256`: the files that the Red Haven repositories share. Never change one here. Change it in `shared/` of redhaven-oss/redhaven-maintenance. `scripts/shared-files` fails when one changed.
 - The pull requests of the maintenance bot and of Renovate are the maintainer's alone. An agent never approves or merges one.
 - `.github/CODEOWNERS` names each file that holds rules. The `rules` job of CI warns when a pull request changes one.
@@ -46,6 +48,7 @@ When a review corrects the same mistake twice, add a check instead of a line in 
 1. Add its folder to `adapters/` and to `members` of `Cargo.toml`.
 2. Add it to `ADAPTERS` in `rules/tests/architecture.rs`, with its layers and surfaces.
 3. Add its tests, its README, its oracle, and its lines in `.github/CODEOWNERS`. `cargo test -p redhaven-tenant-adapters-rules` names each one that is missing.
+4. Add the README's Rust examples to `readme/`, in a module of `readme/tests/readme.rs`. `cargo test -p redhaven-tenant-adapters-readme --test examples` names each one that is missing.
 
 ## Docs
 

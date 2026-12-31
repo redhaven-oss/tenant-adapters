@@ -24,11 +24,7 @@ redhaven-tenant-spatie-webhook-client = { version = "0.2", features = ["database
 
 Each feature turns on the driver of the same name in `laravel-rust`: `database-mysql`, `database-postgres`, or `database-sqlite`.
 
-The crate takes `laravel-rust` 0.4 and 0.5. Each crate of an application has to use the same one. An application on 0.4, such as one with Tenantry 0.14, runs this once, because Cargo picks 0.5 for Spatie's package:
-
-```bash
-cargo update laravel-rust@0.5.0 --precise 0.4.0
-```
+The crate takes `laravel-rust` 0.7. Each crate of an application has to use the same one.
 
 A migration of the application creates Spatie's table, on each database that holds the tenants' calls. With a database for each tenant, that is a tenant migration too. Register Spatie's provider without its migration:
 
@@ -46,7 +42,7 @@ The processor takes the crate's model. The job carries the call's ID and its ten
 
 ```rust
 use redhaven_tenant_spatie_webhook_client::{TenantWebhookCall, TenantWebhookCallModel};
-use spatie_laravel_webhook_client::{QueuedJob, WebhookProcessor};
+use spatie_laravel_webhook_client::{Error, QueuedJob, WebhookProcessor};
 
 #[derive(Queueable)]
 pub struct ProcessPayment {
@@ -62,7 +58,7 @@ impl ProcessPayment {
 
     async fn handle(self) -> laravel::Result<()> {
         if let Some(call) = TenantWebhookCall::find(self.call_id).await? {
-            // The payment of call.call.payload.
+            record_payment(&call.call.payload).await?;
         }
         Ok(())
     }

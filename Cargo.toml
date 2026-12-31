@@ -1,7 +1,7 @@
 # Each folder of `adapters/` is an adapter: a published crate named `redhaven-tenant-` and its folder,
 # with a version of its own. The other members hold tests and rules, and are never published:
-# `rules` holds the rules of the repository, and `with-tenantry` the tests of each adapter with
-# Tenantry.
+# `readme` holds the Rust examples of the READMEs, `rules` the rules of the repository, and
+# `with-tenantry` the tests of each adapter with Tenantry.
 [workspace]
 resolver = "3"
 members = [
@@ -10,6 +10,7 @@ members = [
   "adapters/spatie-permission",
   "adapters/spatie-tags",
   "adapters/spatie-webhook-client",
+  "readme",
   "rules",
   "with-tenantry",
 ]
@@ -19,6 +20,7 @@ default-members = [
   "adapters/spatie-permission",
   "adapters/spatie-tags",
   "adapters/spatie-webhook-client",
+  "readme",
   "rules",
   "with-tenantry",
 ]

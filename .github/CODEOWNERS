@@ -17,6 +17,9 @@
 /Cargo.toml                                         @therecluse26
 /rules/                                             @therecluse26
 
+# The rule that each Rust example of a README compiles.
+/readme/tests/examples.rs                           @therecluse26
+
 # Each adapter: its manifest, its lint list, its life-cycle model and its `AWAITS`, and the test
 # that each of its tables holds tenant rows.
 /adapters/spatie-activitylog/Cargo.toml             @therecluse26
