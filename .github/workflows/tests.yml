@@ -116,23 +116,6 @@ jobs:
         env:
           TENANT_ADAPTERS_TEST_DATABASE: mariadb://root:secret@127.0.0.1:3307/tenant_adapters
 
-  # The adapters' own tests with `laravel-rust` 0.4, which they take too. The lock file holds 0.5.
-  # Tenantry 0.15 takes 0.5 alone, so the workspace of this job leaves out `with-tenantry`.
-  laravel-0-4:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: |
-          if ! grep -q '">=0.4,' adapters/*/Cargo.toml; then
-            echo "No adapter takes 0.4 now, so this job tests nothing. Remove it."
-            exit 0
-          fi
-          sed -i '/^  "with-tenantry",$/d' Cargo.toml
-          cargo update laravel-rust --precise 0.4.0
-          cargo test $(scripts/adapters names | sed 's/^/-p /')
-
   # The mutants in the pull request's own lines, on each database: a job for each adapter and
   # shard. Each shard tests a quarter of the adapter's mutants, so the four run at the same time.
   mutants:
@@ -202,7 +185,7 @@ jobs:
   # The branch rules ask for this job alone, so a new job counts when `needs` names it.
   passed:
     if: always()
-    needs: [adapters, semver, rules, tests, laravel-0-4, mutants]
+    needs: [adapters, semver, rules, tests, mutants]
     runs-on: ubuntu-latest
     steps:
       - run: jq -e 'all(.result == "success" or .result == "skipped")' <<<"$NEEDS"
