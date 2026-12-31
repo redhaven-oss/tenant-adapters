@@ -5,10 +5,13 @@ name: Release
 # version publishes nothing. A change of this file runs it too, so its merge publishes each
 # adapter that crates.io lacks. Then the tag of each adapter's version names the commit, unless that
 # tag exists: the adapter's folder, `-v`, and its version, such as `spatie-permission-v0.1.0`. The
-# tag records the release. It doesn't start it. The secret `CARGO_REGISTRY_TOKEN` of the
-# environment `release` holds a crates.io token that may publish each adapter. Let only main use
-# that environment, so that a workflow on a branch can't read the token. A run by hand publishes
-# what crates.io lacks too, such as after a delete of an adapter's crate.
+# tag records the release. It doesn't start it. A run by hand publishes what crates.io lacks too, such
+# as after a delete of an adapter's crate.
+#
+# `check` builds and tests, and has no key. `publish` has the key, and builds nothing, so no build
+# script runs beside the key. crates.io gives the key to this file in the environment `release` for 30
+# minutes, which only main can use. A new adapter needs a token of the maintainer instead, once, in the
+# environment's secret `CARGO_REGISTRY_TOKEN`.
 on:
   push:
     branches: [main]
@@ -16,36 +19,57 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
-concurrency: release
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  publish:
+  check:
     runs-on: ubuntu-latest
-    environment: release
     steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          components: clippy, rustfmt
-      - uses: Swatinem/rust-cache@v2
-      - uses: taiki-e/install-action@v2
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-semver-checks
       - name: Checks, and the tests on SQLite
         run: scripts/check
       - name: The public API of each adapter against crates.io
         run: scripts/semver
-      - name: Publish each adapter, and tag its version, unless the tag exists
+      - name: Build each crate as crates.io gets it
+        run: for folder in $(scripts/adapters folders); do scripts/publish "$folder" --dry-run; done
+
+  publish:
+    needs: check
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - name: Ask crates.io for a key
+        id: key
+        continue-on-error: true
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      - name: Publish each adapter without a build, and tag its version, unless the tag exists
         env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.key.outputs.token || secrets.CARGO_REGISTRY_TOKEN }}
           GH_TOKEN: ${{ github.token }}
         run: |
           scripts/adapters versions | while read -r folder _ version; do
-            scripts/publish "$folder"
+            scripts/publish "$folder" --no-verify
             tag="$folder-v$version"
-            if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            if git ls-remote --exit-code --tags "https://github.com/$GITHUB_REPOSITORY" "refs/tags/$tag" > /dev/null; then
               echo "The tag $tag exists, so this run tags nothing for $folder."
               continue
             fi

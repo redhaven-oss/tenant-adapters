@@ -19,7 +19,7 @@ The crate names `tags` to the tenancy package with `tenant_table!`. So the delet
 
 ```toml
 [dependencies]
-redhaven-tenant-spatie-tags = { version = "0.1", features = ["database-postgres"] }
+redhaven-tenant-spatie-tags = { version = "0.2", features = ["database-postgres"] }
 ```
 
 Each feature turns on the driver of the same name in `laravel-rust`: `database-mysql`, `database-postgres`, or `database-sqlite`.

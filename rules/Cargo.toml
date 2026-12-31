@@ -12,7 +12,7 @@ publish = false
 # Its library is empty, and needs nothing.
 [dev-dependencies]
 proc-macro2 = { version = "1", features = ["span-locations"] }
-syn = { version = "2", features = ["full", "visit"] }
+syn = { version = "3", features = ["full", "visit"] }
 
 [lints]
 workspace = true

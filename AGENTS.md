@@ -2,7 +2,7 @@
 
 Each crate of `adapters/` makes one Laravel Rust package tenant-aware, through `redhaven-tenant-contract`. Each one is published on its own, with its own version.
 
-Run `scripts/check` before you finish a change. It runs what CI runs on SQLite. CI also runs the tests on PostgreSQL, MySQL, and MariaDB. To run them on one of those, set `TENANT_ADAPTERS_TEST_DATABASE` to its URL, as `.github/workflows/tests.yml` does.
+Run `scripts/check` before you finish a change. It runs what CI runs on SQLite. CI also runs the tests on PostgreSQL, MySQL, and MariaDB. To run them on one of those, set `TENANT_ADAPTERS_TEST_DATABASE` to its URL, as `.github/workflows/tests.yml` does. The lock file holds `laravel-rust` 0.5, and a job of CI runs the adapters' own tests with 0.4.
 
 ## Rules are checks
 
@@ -22,6 +22,8 @@ For the workspace:
   - It has the tests in `TESTS`, a README with `## Limits` and `## Upstream limits`, and an oracle in `with-tenantry/tests/`.
   - No name of a `Deployment` in `with-tenantry/tests/` starts another, because those tests find the tenants' databases by the prefix of the name.
   - Each member of the workspace outside `adapters/` has `publish = false`. So does each package that the workspace excludes, and `scripts/check` runs its tests.
+- `.github/shared.sha256`: the files that the Red Haven repositories share. Never change one here. Change it in `shared/` of redhaven-oss/redhaven-maintenance. `scripts/shared-files` fails when one changed.
+- The pull requests of the maintenance bot and of Renovate are the maintainer's alone. An agent never approves or merges one.
 - `.github/CODEOWNERS` names each file that holds rules. The `rules` job of CI warns when a pull request changes one.
 
 For each adapter, in `adapters/<folder>/`:

@@ -1,0 +1,326 @@
+#!/usr/bin/env python3
+"""Decides whether a pull request may merge without the owner.
+
+`.github/CODEOWNERS` gives an owner to each file that holds rules, and to every file that isn't named
+here. A pull request that changes one of them passes, because GitHub then asks for the owner's approval.
+The others have no owner, so this decides:
+
+- Lock files, `rust-toolchain.toml`, `Cargo.toml` and `package.json` may change only the versions of
+  other people's packages. Each new version is at least 3 days old, so that a bad release has time to
+  be found, unless it fixes a known fault. A breaking version of a crate that our users get has no types
+  in our public API. `compose.yaml` may change only the versions of Docker's official images.
+- The daily run of redhaven-oss/redhaven-maintenance also moves the framework, and raises the versions of
+  our own crates for it. Merging that publishes them. Renovate also moves Spatie's crates.
+- Rust and Markdown files may change only in a pull request of these two, where the daily run repairs
+  what an update broke. `scripts/patch-check` looks at it.
+- No urgent issue is open in redhaven-oss/redhaven-maintenance.
+
+Else the owner approves it, or opened it. `.github/workflows/age.yml` runs it, with `PR` and `GH_TOKEN`."""
+
+import concurrent.futures
+import datetime
+import json
+import os
+import re
+import subprocess
+import sys
+import tomllib
+import urllib.parse
+import urllib.request
+
+HOME = "redhaven-oss/redhaven-maintenance"
+DAYS = 3
+OLDEST = os.environ.get("OLDEST") or (
+    datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+OURS = ("laravel-rust", "redhaven-", "spatie-")
+BOT = "redhaven-maintenance[bot]"
+RENOVATE = "renovate[bot]"
+VITE = "laravel-vite-rust"  # The framework's own crate, which a new framework can need on its first day.
+MAY_MOVE = {BOT: OURS, RENOVATE: ("spatie-",)}
+author = ""  # Of the pull request. `main` reads it.
+UNOWNED = re.compile(r"(^|/)(Cargo\.(lock|toml)|package(-lock)?\.json|compose\.yaml)$|^rust-toolchain\.toml$")
+CODE = re.compile(r"\.(rs|md)$")
+CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
+
+
+def run(*command, **options):
+    return subprocess.run(command, check=True, text=True, stdout=subprocess.PIPE, **options).stdout
+
+
+def fetch(url):
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "lock-age"}), timeout=30) as answer:
+        return answer.read().decode()
+
+
+def number(version):
+    """`1.2` as (1, 2, 0), and None for anything but a plain version."""
+    if not isinstance(version, str) or not re.fullmatch(r"\d+(\.\d+){0,2}", version):
+        return None
+    return tuple([*map(int, version.split(".")), 0, 0][:3])
+
+
+def line(version):
+    """The part that a breaking version changes: (0, 6) of 0.6.1, and (1,) of 1.2.3."""
+    return version[:1] if version[0] else version[:2] if version[1] else version
+
+
+def held(name):
+    """Whether only the owner may move this crate."""
+    return name.startswith(OURS) and not name.startswith(MAY_MOVE.get(author, ()))
+
+
+# Each function below takes a file before and after, and yields a reason, or a new version to look up.
+
+def cargo_lock(path, before, after):
+    def packages(text):
+        return {(p["name"], p["version"], p.get("source"), p.get("checksum")) for p in tomllib.loads(text).get("package", [])}
+
+    for name, version, source, _ in sorted(packages(after) - packages(before), key=str):
+        if held(name):
+            yield f"{name} {version} needs the owner whatever its age."
+        elif source is None:
+            continue  # A package of this repository.
+        elif source != CRATES_IO:
+            yield f"{name} {version} comes from {source}, not from crates.io."
+        elif not name.startswith(OURS) and not (author == BOT and name == VITE):
+            yield "crate", name, version
+
+
+def cargo_toml(path, before, after):
+    def split(text):
+        """The manifest without the versions of its dependencies, and those versions."""
+        manifest, versions = tomllib.loads(text), {}
+
+        def take(table, kind, place):
+            for key, value in table.get(kind, {}).items():
+                whole = value if isinstance(value, dict) else {"version": value}
+                if "version" in whole:
+                    versions[(*place, kind, key)] = whole.get("package", key), whole["version"]
+                    table[kind][key] = {**whole, "version": None}
+
+        kinds = ("dependencies", "dev-dependencies", "build-dependencies")
+        for kind in kinds:
+            take(manifest, kind, ())
+            for target, table in manifest.get("target", {}).items():
+                take(table, kind, (target,))
+        take(manifest.get("workspace", {}), "dependencies", ("workspace",))
+        if author == BOT:
+            for place in (manifest, manifest.get("workspace", {})):
+                if isinstance(place.get("package", {}).get("version"), str):
+                    versions[("workspace" if place is not manifest else "", "package", "version")] = "redhaven-", place["package"].pop("version")
+        return manifest, versions
+
+    (rest, old), (new_rest, new) = split(before), split(after)
+    if rest != new_rest or old.keys() != new.keys():
+        yield f"{path} changes more than the versions of its dependencies."
+        return
+    # A macro crate, and a crate that isn't published, have no types that our users see.
+    unseen = rest.get("package", {}).get("publish") in (False, []) or rest.get("lib", {}).get("proc-macro", False)
+    for place in sorted(place for place in new if new[place] != old[place]):
+        name, version = new[place]
+        # The lower end of a range, such as `>=0.4, <0.6`.
+        was, now = number(re.sub(r"^>=\s*([\d.]+)\s*,.*", r"\1", str(old[place][1]))), number(version)
+        if held(name):
+            yield f"{name} {version} needs the owner whatever its age."
+        elif not was or not now or now < was:
+            yield f"{path} asks for {name} {version} instead of {old[place][1]}, which isn't a plain raise."
+        elif author == BOT and name.startswith(OURS):
+            continue  # The daily run gives a crate with a new framework a breaking version of its own.
+        elif line(was) != line(now) and place[-2] == "dependencies" and not unseen:
+            yield "breaking", name, version
+
+
+def package_json(path, before, after):
+    def split(text):
+        package = json.loads(text)
+        versions = {(kind, name): version for kind in ("dependencies", "devDependencies", "overrides")
+                    for name, version in package.pop(kind, {}).items()}
+        return package, versions
+
+    (rest, old), (new_rest, new) = split(before), split(after)
+    if rest != new_rest or old.keys() != new.keys():
+        yield f"{path} changes more than the versions of its dependencies."
+        return
+    # A version, or one of a package under another name, as in `npm:@scope/other@1.2.3`.
+    plain = re.compile(r"(npm:@?[\w./-]+@)?[~^]?\d+(\.\d+){0,2}")
+    for kind, name in sorted(key for key in new if new[key] != old[key]):
+        was, now = plain.fullmatch(old[kind, name]), plain.fullmatch(new[kind, name])
+        if not now or now[1] != (was and was[1]):
+            yield f"{path} asks for {name} {new[kind, name]}, which isn't a plain version."
+
+
+def package_lock(path, before, after):
+    def packages(text):
+        return {(entry.get("name") or place.split("node_modules/")[-1], entry.get("version"), entry.get("resolved"), entry.get("integrity"))
+                for place, entry in json.loads(text).get("packages", {}).items() if place}
+
+    for name, version, source, integrity in sorted(packages(after) - packages(before), key=str):
+        if not integrity or not (source or "").startswith(f"https://registry.npmjs.org/{name}/-/"):
+            yield f"{name} {version} comes from {source}, not from npm."
+        else:
+            yield "npm", name, version
+
+
+def rust_toolchain(path, before, after):
+    channel = re.compile(r'^channel = "(\d+\.\d+\.\d+)"$', re.M)
+    new = channel.search(after)
+    if not new or channel.sub("", before) != channel.sub("", after):
+        yield f"{path} changes more than the version of Rust."
+    else:
+        yield "rust", "Rust", new[1]
+
+
+def compose(path, before, after):
+    # A name without a slash is an official image. Only a developer's computer starts them.
+    image = re.compile(r"^( *image: [\w.-]+):(\d+(?:\.\d+){0,2})$", re.M)
+    versions = zip(image.findall(before), image.findall(after))
+    if image.sub(r"\1", before) != image.sub(r"\1", after) or any(number(new) < number(old) for (_, old), (_, new) in versions):
+        yield f"{path} changes more than the versions of official images."
+
+
+READERS = {"compose.yaml": compose, "Cargo.lock": cargo_lock, "Cargo.toml": cargo_toml, "package.json": package_json,
+           "package-lock.json": package_lock, "rust-toolchain.toml": rust_toolchain}
+
+
+def exposed(base):
+    """Why the breaking versions since `base` need the owner: our public API has types of theirs."""
+    def major(version):
+        return line(number(version)) if number(version) else version
+
+    # What a dependency runs in its build needs no token.
+    clean = {key: value for key, value in os.environ.items() if key != "GH_TOKEN"}
+    old = {(p["name"], major(p["version"])) for p in tomllib.loads(run("git", "show", f"{base}:Cargo.lock"))["package"]}
+    run("rustup", "toolchain", "install", env=clean)
+    metadata = json.loads(run("cargo", "metadata", "--locked", "--format-version", "1", env=clean))
+    libraries = [(package, target["name"].replace("-", "_")) for package in metadata["packages"] for target in package["targets"]
+                 if {"lib", "rlib", "proc-macro"} & set(target["kind"])]
+    broken = {library: f"{p['name']} {p['version']}" for p, library in libraries
+              if p["source"] and (p["name"], major(p["version"])) not in old}
+
+    def crates(node, docs):
+        """The crate of each item of another crate that a part of the documentation names."""
+        if isinstance(node, dict):
+            if "id" in node:
+                item = docs["paths"].get(str(node["id"])) or docs["index"][str(node["id"])]
+                if item["crate_id"]:
+                    yield docs["external_crates"][str(item["crate_id"])]["name"]
+            node = node.values()
+        elif not isinstance(node, list):
+            return
+        for part in node:
+            yield from crates(part, docs)
+
+    for package, library in libraries:
+        if package["source"] or package["publish"] == [] or any("proc-macro" in target["kind"] for target in package["targets"]):
+            continue
+        # Only an unstable option writes the documentation as JSON, and this variable allows it.
+        run("cargo", "rustdoc", "--locked", "--quiet", "--package", package["name"], "--lib", "--all-features", "--",
+            "-Z", "unstable-options", "--output-format", "json", "--document-hidden-items", env={**clean, "RUSTC_BOOTSTRAP": "1"})
+        with open(f"{metadata['target_directory']}/doc/{library}.json") as text:
+            docs = json.load(text)
+        seen = set()
+        for item in docs["index"].values():
+            kind = item["inner"].get("impl", {})
+            # The compiler writes these for each type, and they say nothing about ours.
+            if not item["crate_id"] and not kind.get("blanket_impl") and not kind.get("is_synthetic"):
+                seen.update(crates(item["inner"], docs))
+        if not seen:
+            raise ValueError(f"the documentation of {package['name']} names no other crate, not even `core`")
+        for name in sorted(seen & broken.keys()):
+            yield f"{broken[name]} is a breaking version, and the public API of {package['name']} has its types."
+
+
+def published(kind, name, version):
+    if kind == "rust":
+        head = fetch(f"https://static.rust-lang.org/dist/channel-rust-{version}.toml")[:200]
+        return re.search(r'^date = "(.*)"$', head, re.M)[1]
+    if kind == "npm":
+        return json.loads(fetch(f"https://registry.npmjs.org/{urllib.parse.quote(name, safe='@')}"))["time"][version]
+    low = name.lower()
+    folder = {1: "1", 2: "2", 3: f"3/{low[0]}"}.get(len(low), f"{low[:2]}/{low[2:4]}")
+    entries = map(json.loads, fetch(f"https://index.crates.io/{folder}/{low}").splitlines())
+    return next(entry["pubtime"] for entry in entries if entry["vers"] == version)
+
+
+def judge(found):
+    """Why a new version needs the owner, or None."""
+    if isinstance(found, str):
+        return found
+    try:
+        when = published(*found)
+    except Exception:  # A version whose age nobody can tell isn't old enough, whatever the cause.
+        return f"The age of {found[1]} {found[2]} is unknown."
+    return f"{found[1]} {found[2]} is from {when}." if when > OLDEST else None
+
+
+def main():
+    global author, OLDEST
+    os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+    base = run("git", "merge-base", f"origin/{os.environ.get('GITHUB_BASE_REF') or 'main'}", "HEAD").strip()
+    files = [entry.split("\t") for entry in run("git", "diff", "--no-renames", "--name-status", base, "HEAD").splitlines()]
+    with open(".github/CODEOWNERS") as lines:
+        owners = [words for words in map(str.split, lines) if words]
+    owner = next(words[1].lstrip("@") for words in owners if words[0] == "*")
+    rules = [words[0][1:] for words in owners if words[0].startswith("/")]
+
+    def ruled(path):
+        return any(path == rule or rule.endswith("/") and path.startswith(rule) for rule in rules)
+
+    if not files or not all(UNOWNED.search(path) or CODE.search(path) and not ruled(path) for _, path in files):
+        print("This pull request changes a file that has an owner, so the owner approves it.")
+        return
+    pull = f"repos/{os.environ['GITHUB_REPOSITORY']}/pulls/{os.environ['PR']}"
+    author, branch = run("gh", "api", pull, "--jq", r'"\(.user.login) \(.head.ref)"').split()
+    if author == owner:
+        # GitHub doesn't let authors approve their own pull request.
+        print(f"{owner} opened it, so it passes.")
+        return
+    head = run("git", "rev-parse", os.environ.get("HEAD_SHA") or "HEAD").strip()
+    reviews = run("gh", "api", "--paginate", f"{pull}/reviews", "--jq", r'.[] | "\(.state) \(.user.login) \(.commit_id)"')
+    if f"APPROVED {owner} {head}" in reviews.splitlines():
+        print(f"{owner} approved this commit, so it passes.")
+        return
+
+    if author == RENOVATE and branch.endswith("-vulnerability"):
+        OLDEST = "9999"  # A fix of a known fault doesn't wait.
+    reasons, found = set(), set()
+    if any(CODE.search(path) for _, path in files):
+        if author not in MAY_MOVE:
+            reasons.add(f"It changes code, and {author} opened it.")
+        patch = subprocess.run(["scripts/patch-check", base, "HEAD", "*.rs", "*.md"], text=True, capture_output=True)
+        if patch.returncode:
+            reasons.add(f"Its repair of the code breaks a rule:\n{patch.stdout}{patch.stderr}")
+    for status, path in files:
+        if CODE.search(path):
+            continue
+        if status != "M":
+            reasons.add(f"{path} is new or gone.")
+            continue
+        read = READERS[os.path.basename(path)]
+        try:
+            found.update(read(path, run("git", "show", f"{base}:{path}"), run("git", "show", f"HEAD:{path}")))
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
+            reasons.add(f"{path} can't be read: {error}")
+    breaking = {entry for entry in found if entry[0] == "breaking"}
+    with concurrent.futures.ThreadPoolExecutor(16) as pool:
+        reasons.update(filter(None, pool.map(judge, found - breaking)))
+    try:
+        if int(run("gh", "api", f"repos/{HOME}/issues?labels=urgent&state=open", "--jq", "length")):
+            reasons.add(f"An urgent issue is open in {HOME}.")
+    except (ValueError, subprocess.CalledProcessError):
+        reasons.add(f"The open issues of {HOME} can't be read.")
+    if breaking and not reasons:  # Last, because it builds the documentation.
+        try:
+            reasons.update(exposed(base))
+        except (ValueError, KeyError, TypeError, AttributeError, OSError, subprocess.CalledProcessError) as error:
+            names = ", ".join(sorted(f"{name} {version}" for _, name, version in breaking))
+            reasons.add(f"{names} is breaking, and nobody can tell whether our public API has its types: {error!r}")
+    if not reasons:
+        print("Nothing here needs the owner.")
+        return
+    sys.exit("\n".join(["This pull request needs the owner's approval:", *(f"- {reason}" for reason in sorted(reasons)),
+                       f"A version that is too new needs none once it is {DAYS} days old. Run this job again then."]))
+
+
+if __name__ == "__main__":
+    main()

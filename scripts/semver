@@ -11,6 +11,19 @@ if [ ${#folders[@]} -eq 0 ]; then
   mapfile -t folders < <(scripts/adapters folders)
 fi
 
+temp=$(mktemp -d)
+trap 'rm -rf "$temp"' EXIT
+
+# Writes the public API of the crate `$2` in the workspace `$1` to the file `$3`. It builds with the
+# workspace's own lock file. Without one, Cargo takes the newest `laravel-rust` for Spatie's crate, which
+# accepts any below 1.0, beside the adapter's own. Only an unstable option writes the file.
+api() {
+  # An application's own `laravel-rust` selects the database driver. An adapter needs one to build.
+  RUSTC_BOOTSTRAP=1 cargo rustdoc --quiet --locked --manifest-path "$1/Cargo.toml" --target-dir target/semver -p "$2" --lib \
+    --features database-sqlite -- -Z unstable-options --output-format json --document-private-items --document-hidden-items --cap-lints allow >&2
+  cp "target/semver/doc/${2//-/_}.json" "$3"
+}
+
 for folder in "${folders[@]}"; do
   crate=$(scripts/adapters versions | awk -v folder="$folder" '$1 == folder { print $2 }')
   if [ -z "$crate" ]; then
@@ -25,13 +38,9 @@ for folder in "${folders[@]}"; do
     printf '%s\n' "$info" >&2
     exit 1
   fi
-  # 0.1.2 takes `laravel-rust` 0.4 alone, and Spatie's package takes 0.5 too. The check resolves without
-  # the lock file, gets both, and can't build them.
-  # shortcut: no comparison with 0.1.2, remove this once each adapter has a later version on crates.io.
-  if grep -qE "^version: 0\.1\.2( |$)" <<<"$info"; then
-    echo "$crate 0.1.2 doesn't build with the newest \`laravel-rust\`, so this run doesn't compare with it."
-    continue
-  fi
-  # An application's own `laravel-rust` selects the database driver. An adapter needs one to build.
-  cargo semver-checks -p "$crate" --only-explicit-features --features database-sqlite
+  version=$(sed -nE 's/^version: ([^ ]+).*/\1/p' <<<"$info")
+  curl -sSf --retry 3 "https://static.crates.io/crates/$crate/$crate-$version.crate" | tar -xz -C "$temp"
+  api . "$crate" "$temp/current.json"
+  api "$temp/$crate-$version" "$crate" "$temp/baseline.json"
+  cargo semver-checks --current-rustdoc "$temp/current.json" --baseline-rustdoc "$temp/baseline.json"
 done
