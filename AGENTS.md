@@ -12,7 +12,7 @@ For the workspace:
 
 - `Cargo.toml`: the lints for each target. `clippy.toml`: what a test may do that the library may not. A banned function or type goes there, with its fix as the `reason`. A spawn that loses the tenant is banned there.
 - `rules/src/lib.rs`: the lints of each adapter's library. Each adapter's `src/lib.rs` starts with the same block.
-- `rules/tests/architecture.rs`, for each adapter in `ADAPTERS`:
+- `rules/tests/architecture.rs`, for each adapter in `ADAPTERS`. The rules that the Red Haven repositories share are in `tests/architecture/`, and a test of it calls each one.
   - Which module uses which, in its `layers`, and which modules use each framework surface, in its `surfaces` and in `SURFACES`.
   - No hidden item of the framework, no `//` comments in the library, and no doc lines on items that aren't `pub`.
   - No logic in a function named `new` or in an `impl Default`, because cargo-mutants makes no mutant there.

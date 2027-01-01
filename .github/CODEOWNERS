@@ -16,6 +16,7 @@
 /clippy.toml                                        @therecluse26
 /Cargo.toml                                         @therecluse26
 /rules/                                             @therecluse26
+/tests/architecture/                                @therecluse26
 
 # The rule that each Rust example of a README compiles.
 /readme/tests/examples.rs                           @therecluse26
