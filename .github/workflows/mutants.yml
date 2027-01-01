@@ -9,10 +9,14 @@ on:
     - cron: "0 10 * * 1"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   # The folder of each adapter, for the matrix of the jobs that run on each one.
   adapters:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       folders: ${{ steps.list.outputs.folders }}
     steps:
