@@ -96,10 +96,7 @@ impl Deployment {
         };
         self.drop().await?;
         let create = format!("CREATE DATABASE {}", self.database());
-        server
-            .query(laravel::db::AssertSqlSafe(create))
-            .statement()
-            .await?;
+        server.query(trusted(create)).statement().await?;
         server.close().await;
 
         Ok(())
@@ -114,10 +111,7 @@ impl Deployment {
             _ => "",
         };
         let drop = format!("DROP DATABASE IF EXISTS {}{force}", self.database());
-        server
-            .query(laravel::db::AssertSqlSafe(drop))
-            .statement()
-            .await?;
+        server.query(trusted(drop)).statement().await?;
         server.close().await;
 
         Ok(())
@@ -130,6 +124,16 @@ impl Deployment {
 
         Some(db::manager().connect(server).unwrap())
     }
+}
+
+/// SQL that names a database, which no value can bind.
+#[expect(
+    clippy::disallowed_types,
+    clippy::disallowed_methods,
+    reason = "a database's name is no value that SQL can bind"
+)]
+fn trusted(sql: String) -> db::AssertSqlSafe<String> {
+    db::AssertSqlSafe(sql)
 }
 
 /// Runs each piece of work at the same moment, each in a task of its own, with a connection of its
