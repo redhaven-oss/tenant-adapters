@@ -3,10 +3,10 @@ name: Release
 # Publishes each adapter to crates.io when main has a version of it that crates.io lacks.
 # `scripts/publish` leaves out each adapter whose version crates.io has, so a push without a new
 # version publishes nothing. A change of this file runs it too, so its merge publishes each
-# adapter that crates.io lacks. Then the tag of each adapter's version names the commit, unless that
-# tag exists: the adapter's folder, `-v`, and its version, such as `spatie-permission-v0.1.0`. The
-# tag records the release. It doesn't start it. A run by hand publishes what crates.io lacks too, such
-# as after a delete of an adapter's crate.
+# adapter that crates.io lacks. Then `scripts/tag-release` tags the commit with each adapter's version
+# and writes the GitHub release of the tag, each unless it exists: the adapter's folder, `-v`, and its
+# version, such as `spatie-permission-v0.1.0`. The tag records the release. It doesn't start it. A run
+# by hand publishes what crates.io lacks too, such as after a delete of an adapter's crate.
 #
 # `check` builds and tests, and has no key. `publish` has the key, and builds nothing, so no build
 # script runs beside the key. crates.io gives the key to this file in the environment `release` for 30
@@ -61,17 +61,12 @@ jobs:
         id: key
         continue-on-error: true
         uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
-      - name: Publish each adapter without a build, and tag its version, unless the tag exists
+      - name: Publish each adapter without a build, tag its version, and write its GitHub release
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.key.outputs.token || secrets.CARGO_REGISTRY_TOKEN }}
           GH_TOKEN: ${{ github.token }}
         run: |
           scripts/adapters versions | while read -r folder _ version; do
             scripts/publish "$folder" --no-verify
-            tag="$folder-v$version"
-            if git ls-remote --exit-code --tags "https://github.com/$GITHUB_REPOSITORY" "refs/tags/$tag" > /dev/null; then
-              echo "The tag $tag exists, so this run tags nothing for $folder."
-              continue
-            fi
-            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA"
+            scripts/tag-release "$folder-v$version"
           done
