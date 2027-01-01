@@ -13,6 +13,8 @@ cargo clippy --all-targets -- -D warnings
 for crate in $(scripts/adapters names); do
   RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p "$crate" --features database-sqlite
 done
+# Each README names each public function, attribute and derive of its crate. It reads the docs.
+scripts/readme-names
 cargo test
 
 # The packages that the workspace excludes, each with its own lock file. There are none now.
