@@ -20,7 +20,11 @@ The crate names `media` and `temporary_uploads` to the tenancy package with `ten
 ```toml
 [dependencies]
 redhaven-tenant-spatie-medialibrary = { version = "0.2", features = ["database-postgres"] }
+spatie-laravel-medialibrary = "0.1"
+redhaven-tenantry = "0.17"
 ```
+
+The crate adapts Spatie's package, so the application adds both. The jobs below use Tenantry. Another tenancy package that speaks `redhaven-tenant-contract` has its own way to run a job in its tenant.
 
 Each feature turns on the driver of the same name in `laravel-rust`: `database-mysql`, `database-postgres`, or `database-sqlite`.
 
@@ -52,6 +56,8 @@ Spatie's temporary uploads take the crate's model: `TemporaryUploads::<TenantTem
 Spatie queues each conversion in its job `MediaJob`, which a worker runs outside every tenant. Give each conversion a job that carries its tenant, as with Tenantry's `in_tenant`. The library takes the job before `services.instance` registers it:
 
 ```rust
+use redhaven_tenantry::{TenantId, in_tenant};
+
 #[derive(Queueable)]
 struct Convert {
     media_id: i64,

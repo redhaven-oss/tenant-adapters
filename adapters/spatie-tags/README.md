@@ -20,7 +20,11 @@ The crate names `tags` to the tenancy package with `tenant_table!`. So the delet
 ```toml
 [dependencies]
 redhaven-tenant-spatie-tags = { version = "0.2", features = ["database-postgres"] }
+spatie-laravel-tags = "0.1"
+redhaven-tenantry = "0.17"
 ```
+
+The crate adapts Spatie's package, so the application adds both. The jobs below use Tenantry. Another tenancy package that speaks `redhaven-tenant-contract` has its own way to run a job in its tenant.
 
 Each feature turns on the driver of the same name in `laravel-rust`: `database-mysql`, `database-postgres`, or `database-sqlite`.
 
@@ -65,6 +69,8 @@ It lists the types with `TenantTag::types`, and orders the tags with `TenantTag:
 A job that tags carries its tenant, as with Tenantry's `in_tenant`:
 
 ```rust
+use redhaven_tenantry::in_tenant;
+
 #[job]
 impl TagPost {
     fn middleware(&self) -> impl IntoMiddleware {
