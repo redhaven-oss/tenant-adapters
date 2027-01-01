@@ -20,7 +20,11 @@ The crate names `webhook_calls` to the tenancy package with `tenant_table!`. So 
 ```toml
 [dependencies]
 redhaven-tenant-spatie-webhook-client = { version = "0.2", features = ["database-postgres"] }
+spatie-laravel-webhook-client = "0.1"
+redhaven-tenantry = "0.17"
 ```
+
+The crate adapts Spatie's package, so the application adds both. The jobs below use Tenantry. Another tenancy package that speaks `redhaven-tenant-contract` has its own way to run a job in its tenant.
 
 Each feature turns on the driver of the same name in `laravel-rust`: `database-mysql`, `database-postgres`, or `database-sqlite`.
 
@@ -42,6 +46,7 @@ The processor takes the crate's model. The job carries the call's ID and its ten
 
 ```rust
 use redhaven_tenant_spatie_webhook_client::{TenantWebhookCall, TenantWebhookCallModel};
+use redhaven_tenantry::{TenantId, in_tenant};
 use spatie_laravel_webhook_client::{Error, QueuedJob, WebhookProcessor};
 
 #[derive(Queueable)]

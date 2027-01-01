@@ -174,8 +174,9 @@ mod medialibrary {
     use super::*;
     use laravel::container::Inject;
     use laravel::queue::{IntoMiddleware, Queueable, job};
-    use redhaven_tenantry::in_tenant;
     use spatie_medialibrary::{Conversion, MediaLibrary, ModelRef};
+
+    use redhaven_tenantry::{TenantId, in_tenant};
 
     pub fn set_up(app: ApplicationBuilder) -> ApplicationBuilder {
         app.with_providers(|providers| {
@@ -410,11 +411,11 @@ mod webhook_client {
 
     use laravel::http::{Request, Response};
     use laravel::queue::{IntoMiddleware, Queueable, job};
-    use redhaven_tenantry::in_tenant;
     use serde_json::{Value, json};
     use spatie_laravel_webhook_client::{SignatureValidator, WebhookConfig};
 
     use redhaven_tenant_spatie_webhook_client::{TenantWebhookCall, TenantWebhookCallModel};
+    use redhaven_tenantry::{TenantId, in_tenant};
     use spatie_laravel_webhook_client::{Error, QueuedJob, WebhookProcessor};
 
     pub fn set_up(app: ApplicationBuilder) -> ApplicationBuilder {

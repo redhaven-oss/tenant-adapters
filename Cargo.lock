@@ -3749,9 +3749,9 @@ dependencies = [
 
 [[package]]
 name = "redhaven-tenantry"
-version = "0.16.0"
+version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "87df127592f4e64e6e0c863f549808a87d91ecd46bc9cc6531f23a680d3d9567"
+checksum = "1260a9df8379efc4c7c8b680b5f0a4e44111e3971636f7646cc08540836e5eba"
 dependencies = [
  "form_urlencoded",
  "inventory",
@@ -3770,30 +3770,30 @@ dependencies = [
 
 [[package]]
 name = "redhaven-tenantry-database-url"
-version = "0.16.0"
+version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "258a403058508a59925db7a6834797701d8cf26d738b61916a0e5ab6ea0cc120"
+checksum = "94cbf9448cbd9f4e2df2b69db30369c521ec908372d4778376067cf3227eaeb0"
 
 [[package]]
 name = "redhaven-tenantry-guard"
-version = "0.16.0"
+version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b10337c6158680cd68b27e3ec61c0eea0662e6612f8a50f6bc1ac287fa8e4f3d"
+checksum = "6a0c94670f85c2e98640d109506b2ab28fa3babee34974039dc01b4efac64d0d"
 dependencies = [
  "sqlparser",
 ]
 
 [[package]]
 name = "redhaven-tenantry-host"
-version = "0.16.0"
+version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0642f2774708539a89313f6d39b7d4bd185ef98cebb82a81c66a153be0a346bf"
+checksum = "34b600a0386734d4c3806c1a598e0305c51d4a4bbca4b3ee00d043f500862516"
 
 [[package]]
 name = "redhaven-tenantry-macros"
-version = "0.16.0"
+version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "007ad159bfce20e14ed84ca3810c6989d03eef79da19d05d8ab7567bd4c7de8d"
+checksum = "d260854db42468ed98d82222c43d0d658c4dd5a7eb1653343cd85db20b222502"
 dependencies = [
  "proc-macro2",
  "quote",

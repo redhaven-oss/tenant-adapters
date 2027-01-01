@@ -236,6 +236,10 @@ const NO_TOOL: [&str; 10] = [
     "with-tenantry",
 ];
 
+/// The dependencies of a new application of `laravel/rust` that an example can name. A README
+/// doesn't tell an application to add them.
+const IN_A_NEW_APPLICATION: [&str; 3] = ["laravel-rust", "serde", "serde_json"];
+
 /// The files and folders of an adapter's folder: its package. Anything else there would be
 /// published with it.
 const IN_AN_ADAPTER: [&str; 4] = ["Cargo.toml", "README.md", "src", "tests"];
@@ -693,6 +697,51 @@ fn each_adapter_s_readme_names_the_versions_of_its_manifest() {
 }
 
 #[test]
+fn each_adapter_s_readme_installs_the_crates_that_its_examples_name() {
+    let compiled = requirements(&Manifest::of("readme").table("dev-dependencies"));
+    let mut broken = Vec::new();
+    for adapter in ADAPTERS {
+        let path = format!("adapters/{}/README.md", adapter.folder);
+        let readme = read(&path);
+        let examples = blocks(&readme, "rust");
+        let installed = requirements(&blocks(&readme, "toml"));
+        for (package, version) in &compiled {
+            let library = package.replace('-', "_");
+            let libraries = [library.replace("_laravel_", "_"), library];
+            let used = libraries.iter().any(|library| {
+                let path = format!("{library}::");
+                examples.match_indices(&path).any(|(at, _)| {
+                    !examples[..at].ends_with(|it: char| it.is_alphanumeric() || it == '_')
+                })
+            });
+            if !used || IN_A_NEW_APPLICATION.contains(&package.as_str()) {
+                continue;
+            }
+            match installed.get(package) {
+                None => broken.push(format!(
+                    "{path} has a Rust example that names `{package}`, and its `[dependencies]` \
+                     don't. An application that follows the README doesn't compile. Add \
+                     `{package}` there, with the version of readme/Cargo.toml."
+                )),
+                Some(listed)
+                    if !version.is_empty()
+                        && !format!("{version}.").starts_with(&format!("{listed}.")) =>
+                {
+                    broken.push(format!(
+                        "{path} tells an application to add `{package}` {listed}, and its examples \
+                         compile with {version}, from readme/Cargo.toml. Write the same version in \
+                         both. The README can leave out the patch number."
+                    ));
+                }
+                Some(_) => {}
+            }
+        }
+    }
+
+    assert!(broken.is_empty(), "\n{}\n", broken.join("\n"));
+}
+
+#[test]
 fn each_adapter_s_package_holds_its_folder_and_no_tool() {
     let tools: Vec<String> = fs::read_dir(root())
         .expect("the root is readable")
@@ -1003,6 +1052,26 @@ fn root() -> PathBuf {
 /// The text of a file of the repository, by its path from the root.
 fn read(path: &str) -> String {
     fs::read_to_string(root().join(path)).unwrap_or_else(|_| panic!("{path} is readable"))
+}
+
+/// The text of each code block of `readme` in `language`.
+fn blocks(readme: &str, language: &str) -> String {
+    let fence = format!("```{language}\n");
+    let blocks = readme.split(&fence).skip(1);
+    blocks.filter_map(|it| it.split("```").next()).collect()
+}
+
+/// Each package of the dependencies `table`, with its version. A path has the version `""`.
+fn requirements(table: &str) -> BTreeMap<String, String> {
+    let lines = table.lines().filter_map(|line| line.split_once(" = "));
+    lines
+        .map(|(package, value)| {
+            let version = value.strip_prefix('"');
+            let version = version.or_else(|| Some(value.split_once("version = \"")?.1));
+            let version = version.and_then(|it| it.split('"').next());
+            (package.to_owned(), version.unwrap_or_default().to_owned())
+        })
+        .collect()
 }
 
 /// A `Cargo.toml` of the repository.

@@ -19,7 +19,10 @@ The crate names `roles` and `permissions` to the tenancy package with `tenant_ta
 ```toml
 [dependencies]
 redhaven-tenant-spatie-permission = { version = "0.2", features = ["database-postgres"] }
+spatie-laravel-permission = "0.1"
 ```
+
+The crate adapts Spatie's package, so the application adds both.
 
 Each feature turns on the driver of the same name in `laravel-rust`: `database-mysql`, `database-postgres`, or `database-sqlite`.
 

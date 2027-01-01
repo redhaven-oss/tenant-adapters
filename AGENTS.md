@@ -20,6 +20,7 @@ For the workspace:
   - It declares each table that holds tenant rows with `tenant_table!`.
   - It has the features `database-mysql`, `database-postgres`, and `database-sqlite`, the docs.rs metadata, and an `exclude` that names each tool of the repository.
   - Its README names the version of `laravel-rust` that its `Cargo.toml` needs, and its own.
+  - The `[dependencies]` of its README name each crate that its examples name by path, with the version of `readme/Cargo.toml`.
   - It has the tests in `TESTS`, a README with `## Limits` and `## Upstream limits`, and an oracle in `with-tenantry/tests/`.
   - No name of a `Deployment` in `with-tenantry/tests/` starts another, because those tests find the tenants' databases by the prefix of the name.
   - Each member of the workspace outside `adapters/` has `publish = false`. So does each package that the workspace excludes, and `scripts/check` runs its tests.

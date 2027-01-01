@@ -19,7 +19,11 @@ The crate names `activity_log` to the tenancy package with `tenant_table!`. So t
 ```toml
 [dependencies]
 redhaven-tenant-spatie-activitylog = { version = "0.2", features = ["database-postgres"] }
+spatie-laravel-activitylog = "0.2"
+redhaven-tenantry = "0.17"
 ```
+
+The crate adapts Spatie's package, so the application adds both. The jobs below use Tenantry. Another tenancy package that speaks `redhaven-tenant-contract` has its own way to run a job in its tenant.
 
 Each feature turns on the driver of the same name in `laravel-rust`: `database-mysql`, `database-postgres`, or `database-sqlite`.
 
@@ -61,6 +65,8 @@ let activities = TenantActivityQuery::default().for_model(&article).get(&logger)
 A job that logs, or that writes a model with an observer, carries its tenant, as with Tenantry's `in_tenant`:
 
 ```rust
+use redhaven_tenantry::in_tenant;
+
 #[job]
 impl Publish {
     fn middleware(&self) -> impl IntoMiddleware {
