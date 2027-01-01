@@ -97,9 +97,8 @@ async fn going(table: &str) -> laravel::Result<String> {
         return Ok("tenant table".to_owned());
     }
     let keys: Vec<(String, String, String)> = db::default_connection()?
-        .query(db::AssertSqlSafe(format!(
-            "SELECT \"table\", \"from\", on_delete FROM pragma_foreign_key_list('{table}')"
-        )))
+        .query("SELECT \"table\", \"from\", on_delete FROM pragma_foreign_key_list(?)")
+        .bind(table)
         .select_as()
         .await?;
     let mut with: Vec<String> = keys
@@ -127,9 +126,8 @@ async fn going(table: &str) -> laravel::Result<String> {
 async fn schema(table: &str) -> laravel::Result<(Vec<String>, Vec<String>)> {
     let connection = db::default_connection()?;
     let columns: Vec<(String, String, i64, Option<String>, i64)> = connection
-        .query(db::AssertSqlSafe(format!(
-            "SELECT name, type, \"notnull\", dflt_value, pk FROM pragma_table_info('{table}')"
-        )))
+        .query("SELECT name, type, \"notnull\", dflt_value, pk FROM pragma_table_info(?)")
+        .bind(table)
         .select_as()
         .await?;
     let mut columns: Vec<String> = columns
@@ -140,17 +138,15 @@ async fn schema(table: &str) -> laravel::Result<(Vec<String>, Vec<String>)> {
         .collect();
     columns.sort_unstable();
     let list: Vec<(String, i64)> = connection
-        .query(db::AssertSqlSafe(format!(
-            "SELECT name, \"unique\" FROM pragma_index_list('{table}')"
-        )))
+        .query("SELECT name, \"unique\" FROM pragma_index_list(?)")
+        .bind(table)
         .select_as()
         .await?;
     let mut indexes = Vec::new();
     for (index, unique) in list {
         let of: Vec<(String,)> = connection
-            .query(db::AssertSqlSafe(format!(
-                "SELECT name FROM pragma_index_info('{index}') ORDER BY seqno"
-            )))
+            .query("SELECT name FROM pragma_index_info(?) ORDER BY seqno")
+            .bind(&index)
             .select_as()
             .await?;
         let of: Vec<String> = of.into_iter().map(|(name,)| name).collect();

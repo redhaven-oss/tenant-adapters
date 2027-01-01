@@ -70,9 +70,8 @@ async fn going(table: &str) -> laravel::Result<String> {
         redhaven_tenant_contract::tenant_tables().find(|declared| declared.table() == table);
     if let Some(declared) = declared {
         let columns: Vec<(String,)> = db::default_connection()?
-            .query(db::AssertSqlSafe(format!(
-                "SELECT name FROM pragma_table_info('{table}')"
-            )))
+            .query("SELECT name FROM pragma_table_info(?)")
+            .bind(table)
             .select_as::<(String,)>()
             .await?;
         if columns.iter().any(|(column,)| column == declared.column()) {
@@ -84,15 +83,13 @@ async fn going(table: &str) -> laravel::Result<String> {
         ));
     }
     let keys: Vec<(String, String, String)> = db::default_connection()?
-        .query(db::AssertSqlSafe(format!(
-            "SELECT \"table\", \"from\", on_delete FROM pragma_foreign_key_list('{table}')"
-        )))
+        .query("SELECT \"table\", \"from\", on_delete FROM pragma_foreign_key_list(?)")
+        .bind(table)
         .select_as()
         .await?;
     let notnull: Vec<(String, i64)> = db::default_connection()?
-        .query(db::AssertSqlSafe(format!(
-            "SELECT name, \"notnull\" FROM pragma_table_info('{table}')"
-        )))
+        .query("SELECT name, \"notnull\" FROM pragma_table_info(?)")
+        .bind(table)
         .select_as()
         .await?;
     let mut with: Vec<String> = keys

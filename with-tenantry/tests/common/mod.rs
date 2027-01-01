@@ -255,10 +255,10 @@ impl Deployment {
                 _ => "",
             };
             let drop = format!("DROP DATABASE IF EXISTS {database}{force}");
-            server.query(db::AssertSqlSafe(drop)).statement().await?;
+            server.query(trusted(drop)).statement().await?;
         }
         let create = format!("CREATE DATABASE {}", self.central());
-        server.query(db::AssertSqlSafe(create)).statement().await?;
+        server.query(trusted(create)).statement().await?;
         server.close().await;
 
         Ok(())
@@ -306,4 +306,14 @@ impl Deployment {
 
         Ok(has)
     }
+}
+
+/// SQL that names a database, which no value can bind.
+#[expect(
+    clippy::disallowed_types,
+    clippy::disallowed_methods,
+    reason = "a database's name is no value that SQL can bind"
+)]
+fn trusted(sql: String) -> db::AssertSqlSafe<String> {
+    db::AssertSqlSafe(sql)
 }
