@@ -12,6 +12,7 @@ jobs:
   # The folder of each adapter, for the matrix of the jobs that run on each one.
   adapters:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       folders: ${{ steps.list.outputs.folders }}
     steps:
@@ -24,6 +25,7 @@ jobs:
   semver:
     needs: adapters
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -42,6 +44,7 @@ jobs:
   rules:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -51,6 +54,7 @@ jobs:
 
   tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:17
@@ -122,6 +126,7 @@ jobs:
     if: github.event_name == 'pull_request'
     needs: adapters
     runs-on: ubuntu-latest
+    timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:
@@ -187,6 +192,7 @@ jobs:
     if: always()
     needs: [adapters, semver, rules, tests, mutants]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - run: jq -e 'all(.result == "success" or .result == "skipped")' <<<"$NEEDS"
         env:

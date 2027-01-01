@@ -18,6 +18,7 @@ permissions:
 jobs:
   oracle:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     env:
       TENANT_ADAPTERS_ORACLE_SEED: ${{ inputs.seed || github.run_id }}
       TENANT_ADAPTERS_ORACLE_STEPS: 2000
