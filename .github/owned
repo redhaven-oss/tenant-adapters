@@ -1,0 +1,14 @@
+.github/CODEOWNERS
+.github/workflows/mutants.yml
+.github/workflows/oracle.yml
+.github/workflows/release.yml
+.github/workflows/tests.yml
+clippy.toml
+rust-toolchain.toml
+scripts/adapters
+scripts/check
+scripts/mutants-in-diff
+scripts/oracles
+scripts/publish
+scripts/semver
+tests/architecture/model.rs
