@@ -3672,9 +3672,9 @@ dependencies = [
 
 [[package]]
 name = "redhaven-tenant-contract"
-version = "1.0.1"
+version = "1.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5cc4b44982101a4f121dad42c88a54415301ad752e036a1303c68acb4070232a"
+checksum = "0d80948d3e8eb84729f7cf7a86cba0e8d74d3ca81d21a53d56482f7fb920cad6"
 dependencies = [
  "inventory",
  "tokio",
@@ -3749,9 +3749,9 @@ dependencies = [
 
 [[package]]
 name = "redhaven-tenantry"
-version = "0.17.0"
+version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1260a9df8379efc4c7c8b680b5f0a4e44111e3971636f7646cc08540836e5eba"
+checksum = "1d2fad332f9c43bd9a7b456b30c16fc561aa42adf208021f3bb2e32bc2fedef2"
 dependencies = [
  "form_urlencoded",
  "inventory",
@@ -3763,6 +3763,7 @@ dependencies = [
  "redhaven-tenantry-macros",
  "serde",
  "serde_json",
+ "sha1 0.11.0",
  "thiserror",
  "tokio",
  "tracing",
@@ -3770,30 +3771,30 @@ dependencies = [
 
 [[package]]
 name = "redhaven-tenantry-database-url"
-version = "0.17.0"
+version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "94cbf9448cbd9f4e2df2b69db30369c521ec908372d4778376067cf3227eaeb0"
+checksum = "3ab01ab61ddd8080cc9e379c0bd5e3fda0d7341a1bd287cb3df19593c048e9ab"
 
 [[package]]
 name = "redhaven-tenantry-guard"
-version = "0.17.0"
+version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6a0c94670f85c2e98640d109506b2ab28fa3babee34974039dc01b4efac64d0d"
+checksum = "055127800ced2c32cd870ec8976b66b2193feb3e8ddf90b473f812cb9842ad34"
 dependencies = [
  "sqlparser",
 ]
 
 [[package]]
 name = "redhaven-tenantry-host"
-version = "0.17.0"
+version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "34b600a0386734d4c3806c1a598e0305c51d4a4bbca4b3ee00d043f500862516"
+checksum = "b236747c4a0deb40425ebd32f92ee63434364f9e477664d417e19e3e87c1fde8"
 
 [[package]]
 name = "redhaven-tenantry-macros"
-version = "0.17.0"
+version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d260854db42468ed98d82222c43d0d658c4dd5a7eb1653343cd85db20b222502"
+checksum = "b2d4b756e509c37bbd19bbe8c6a5859e4ae6e9e257b2bc0bb9cb7cae0c31a5f7"
 dependencies = [
  "proc-macro2",
  "quote",
